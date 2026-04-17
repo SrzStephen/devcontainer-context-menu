@@ -49,3 +49,61 @@ def test_strip_jsonc_result_is_valid_json():
     text = '// header\n{"name": "test" /* , "unused": 1 */}'
     parsed = json.loads(strip_jsonc_comments(text))
     assert parsed == {"name": "test"}
+
+
+# ── get_container_workspace ───────────────────────────────────────────────────
+
+def test_workspace_no_config(tmp_path):
+    assert get_container_workspace(tmp_path) == f"/workspaces/{tmp_path.name}"
+
+
+def test_workspace_from_devcontainer_subdir(tmp_path):
+    dc = tmp_path / ".devcontainer"
+    dc.mkdir()
+    (dc / "devcontainer.json").write_text('{"workspaceFolder": "/app"}')
+    assert get_container_workspace(tmp_path) == "/app"
+
+
+def test_workspace_from_root_json(tmp_path):
+    (tmp_path / "devcontainer.json").write_text('{"workspaceFolder": "/myapp"}')
+    assert get_container_workspace(tmp_path) == "/myapp"
+
+
+def test_workspace_prefers_subdir_over_root(tmp_path):
+    dc = tmp_path / ".devcontainer"
+    dc.mkdir()
+    (dc / "devcontainer.json").write_text('{"workspaceFolder": "/subdir"}')
+    (tmp_path / "devcontainer.json").write_text('{"workspaceFolder": "/root"}')
+    assert get_container_workspace(tmp_path) == "/subdir"
+
+
+def test_workspace_no_workspace_folder_key(tmp_path):
+    (tmp_path / "devcontainer.json").write_text('{"name": "mydev"}')
+    assert get_container_workspace(tmp_path) == f"/workspaces/{tmp_path.name}"
+
+
+def test_workspace_jsonc_comments_parsed(tmp_path):
+    dc = tmp_path / ".devcontainer"
+    dc.mkdir()
+    (dc / "devcontainer.json").write_text('// header\n{"workspaceFolder": "/app"}')
+    assert get_container_workspace(tmp_path) == "/app"
+
+
+def test_workspace_malformed_json_falls_back(tmp_path):
+    (tmp_path / "devcontainer.json").write_text("{not valid json")
+    assert get_container_workspace(tmp_path) == f"/workspaces/{tmp_path.name}"
+
+
+# ── build_folder_uri ──────────────────────────────────────────────────────────
+
+def test_build_folder_uri_format(tmp_path):
+    uri = build_folder_uri(tmp_path)
+    abs_path = str(tmp_path.resolve())
+    expected_hex = abs_path.encode("utf-8").hex()
+    assert uri == f"vscode-remote://dev-container+{expected_hex}/workspaces/{tmp_path.name}"
+
+
+def test_build_folder_uri_uses_workspace_folder(tmp_path):
+    (tmp_path / "devcontainer.json").write_text('{"workspaceFolder": "/custom"}')
+    uri = build_folder_uri(tmp_path)
+    assert uri.endswith("/custom")

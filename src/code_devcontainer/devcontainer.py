@@ -46,11 +46,28 @@ def strip_jsonc_comments(text: str) -> str:
 
 
 def get_container_workspace(folder: Path) -> str:
-    raise NotImplementedError
+    candidates = [
+        folder / ".devcontainer" / "devcontainer.json",
+        folder / "devcontainer.json",
+    ]
+    for path in candidates:
+        if not path.exists():
+            continue
+        try:
+            raw = path.read_text(encoding="utf-8")
+            data = json.loads(strip_jsonc_comments(raw))
+            if "workspaceFolder" in data:
+                return data["workspaceFolder"]
+        except (json.JSONDecodeError, OSError):
+            pass
+        break  # found a file but no workspaceFolder key — stop searching
+    return f"/workspaces/{folder.name}"
 
 
 def build_folder_uri(folder: Path) -> str:
-    raise NotImplementedError
+    hex_path = str(folder.resolve()).encode("utf-8").hex()
+    workspace = get_container_workspace(folder)
+    return f"vscode-remote://dev-container+{hex_path}{workspace}"
 
 
 def open_devcontainer(folder: Path) -> None:
