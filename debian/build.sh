@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+VERSION=$(python3 - <<'EOF'
+import tomllib, pathlib
+d = tomllib.load(open("pyproject.toml", "rb"))
+print(d["project"]["version"])
+EOF
+)
+
+PKG="$ROOT/pkg"
+DEB_OUT="$ROOT/dist/code-devcontainer_${VERSION}_all.deb"
+
+# Clean staging area
+rm -rf "$PKG"
+
+# Directory structure
+mkdir -p \
+  "$PKG/DEBIAN" \
+  "$PKG/usr/bin" \
+  "$PKG/usr/lib/python3/dist-packages" \
+  "$PKG/usr/share/nautilus-python/extensions"
+
+# Build wheel and install into staging
+uv build
+pip install --target "$PKG/usr/lib/python3/dist-packages" dist/code_devcontainer-"${VERSION}"-*.whl
+
+# dcode wrapper
+cat > "$PKG/usr/bin/dcode" << 'WRAPPER'
+#!/bin/sh
+exec python3 -m code_devcontainer.cli "$@"
+WRAPPER
+chmod 0755 "$PKG/usr/bin/dcode"
+
+# Nautilus extension
+cp "$ROOT/nautilus/code_devcontainer_nautilus.py" \
+   "$PKG/usr/share/nautilus-python/extensions/"
+
+# DEBIAN/control with version substituted
+sed "s/<version>/$VERSION/" "$ROOT/debian/DEBIAN/control" > "$PKG/DEBIAN/control"
+
+# Build the .deb
+mkdir -p "$ROOT/dist"
+dpkg-deb --build --root-owner-group "$PKG" "$DEB_OUT"
+echo "Built: $DEB_OUT"

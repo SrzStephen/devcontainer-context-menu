@@ -1,0 +1,6 @@
+Package: code-devcontainer
+Version: <version>
+Architecture: all
+Depends: python3, python3-nautilus
+Maintainer: Stephen Mott <stephen@mott.email>
+Description: Open folders in VS Code devcontainers from Nautilus and the CLI
