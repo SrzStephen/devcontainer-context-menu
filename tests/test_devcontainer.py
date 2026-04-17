@@ -5,6 +5,7 @@ import pytest
 from code_devcontainer.devcontainer import (
     build_folder_uri,
     get_container_workspace,
+    open_devcontainer,
     strip_jsonc_comments,
 )
 
@@ -107,3 +108,27 @@ def test_build_folder_uri_uses_workspace_folder(tmp_path):
     (tmp_path / "devcontainer.json").write_text('{"workspaceFolder": "/custom"}')
     uri = build_folder_uri(tmp_path)
     assert uri.endswith("/custom")
+
+
+# ── open_devcontainer ─────────────────────────────────────────────────────────
+
+from unittest.mock import patch, MagicMock
+
+
+def test_open_devcontainer_raises_if_no_code(tmp_path):
+    with patch("code_devcontainer.devcontainer.shutil.which", return_value=None):
+        with pytest.raises(FileNotFoundError, match="code.*not found"):
+            open_devcontainer(tmp_path)
+
+
+def test_open_devcontainer_calls_popen(tmp_path):
+    with patch(
+        "code_devcontainer.devcontainer.shutil.which", return_value="/usr/bin/code"
+    ), patch("code_devcontainer.devcontainer.subprocess.Popen") as mock_popen:
+        open_devcontainer(tmp_path)
+
+    mock_popen.assert_called_once()
+    args = mock_popen.call_args[0][0]
+    assert args[0] == "/usr/bin/code"
+    assert args[1] == "--folder-uri"
+    assert args[2].startswith("vscode-remote://dev-container+")

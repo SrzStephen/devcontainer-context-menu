@@ -71,4 +71,11 @@ def build_folder_uri(folder: Path) -> str:
 
 
 def open_devcontainer(folder: Path) -> None:
-    raise NotImplementedError
+    code = shutil.which("code")
+    if code is None:
+        raise FileNotFoundError(
+            "VS Code 'code' command not found in PATH. "
+            "Install VS Code and ensure 'code' is in your PATH."
+        )
+    uri = build_folder_uri(folder)
+    subprocess.Popen([code, "--folder-uri", uri])
