@@ -1,4 +1,5 @@
 BeforeAll {
+    if (-not $env:APPDATA) { $env:APPDATA = Join-Path $TestDrive 'appdata' }
     . "$PSScriptRoot/open-devcontainer.ps1"
 }
 
@@ -105,6 +106,65 @@ Describe 'Open-InDevcontainer' {
             $FilePath -eq '/usr/bin/code' -and
             $ArgumentList[0] -eq '--folder-uri' -and
             $ArgumentList[1] -like 'vscode-remote://dev-container+*'
+        }
+    }
+}
+
+Describe 'Install-ContextMenu' {
+    BeforeEach {
+        Mock New-Item { }
+        Mock Copy-Item { }
+        Mock Set-ItemProperty { }
+        Mock Write-Host { }
+        Install-ContextMenu
+    }
+
+    It 'creates Directory\shell registry key' {
+        Should -Invoke New-Item -ParameterFilter {
+            $Path -like '*Directory\shell\OpenInDevcontainer*'
+        }
+    }
+
+    It 'creates Directory\Background\shell registry key' {
+        Should -Invoke New-Item -ParameterFilter {
+            $Path -like '*Directory\Background\shell\OpenInDevcontainer*'
+        }
+    }
+
+    It 'sets menu label to Open in Devcontainer' {
+        Should -Invoke Set-ItemProperty -ParameterFilter {
+            $Value -eq 'Open in Devcontainer'
+        }
+    }
+
+    It 'copies script to install directory' {
+        Should -Invoke Copy-Item -Times 1
+    }
+}
+
+Describe 'Uninstall-ContextMenu' {
+    BeforeEach {
+        Mock Test-Path { $true }
+        Mock Remove-Item { }
+        Mock Write-Host { }
+        Uninstall-ContextMenu
+    }
+
+    It 'removes Directory\shell registry key' {
+        Should -Invoke Remove-Item -ParameterFilter {
+            $Path -like '*Directory\shell\OpenInDevcontainer*' -and $Recurse
+        }
+    }
+
+    It 'removes Directory\Background\shell registry key' {
+        Should -Invoke Remove-Item -ParameterFilter {
+            $Path -like '*Directory\Background\shell\OpenInDevcontainer*' -and $Recurse
+        }
+    }
+
+    It 'removes install directory' {
+        Should -Invoke Remove-Item -ParameterFilter {
+            $Path -like '*appdata*' -and $Recurse
         }
     }
 }
