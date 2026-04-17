@@ -25,7 +25,7 @@ test-windows:
     pwsh -Command "Invoke-Pester windows/ -Output Detailed -PassThru | ForEach-Object { if (\$_.FailedCount -gt 0) { exit 1 } }"
 
 test-deb:
-    debian/build.sh
+    bash debian/build.sh
     docker build -f tests/deb/Dockerfile -t code-devcontainer-test .
     docker run --rm code-devcontainer-test
 

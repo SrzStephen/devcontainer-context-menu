@@ -140,6 +140,12 @@ Describe 'Install-ContextMenu' {
     It 'copies script to install directory' {
         Should -Invoke Copy-Item -Times 1
     }
+
+    It 'creates install directory' {
+        Should -Invoke New-Item -ParameterFilter {
+            $ItemType -eq 'Directory'
+        }
+    }
 }
 
 Describe 'Uninstall-ContextMenu' {

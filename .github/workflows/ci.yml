@@ -58,6 +58,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
       - run: bash debian/build.sh
       - run: docker build -f tests/deb/Dockerfile -t code-devcontainer-test .
       - run: docker run --rm code-devcontainer-test
