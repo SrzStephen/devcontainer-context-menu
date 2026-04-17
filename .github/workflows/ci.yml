@@ -38,3 +38,16 @@ jobs:
         with:
           name: coverage-${{ matrix.python-version }}
           path: coverage.xml
+
+  test-powershell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pester
+        shell: pwsh
+        run: Install-Module Pester -Force -Scope CurrentUser
+      - name: Run Pester tests
+        shell: pwsh
+        run: |
+          $result = Invoke-Pester windows/ -Output Detailed -PassThru
+          exit $result.FailedCount
