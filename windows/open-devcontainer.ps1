@@ -83,7 +83,7 @@ function Get-ContainerWorkspace([string]$FolderPath) {
     $default = "/workspaces/$(Split-Path $FolderPath -Leaf)"
 
     $candidates = @(
-        (Join-Path $FolderPath '.devcontainer\devcontainer.json'),
+        (Join-Path $FolderPath '.devcontainer' 'devcontainer.json'),
         (Join-Path $FolderPath 'devcontainer.json')
     )
 
@@ -154,6 +154,8 @@ function Uninstall-ContextMenu {
 }
 
 # ── Dispatch ───────────────────────────────────────────────────────────────────
-if ($Uninstall)      { Uninstall-ContextMenu }
-elseif ($Open)       { Open-InDevcontainer $Open }
-else                 { Install-ContextMenu }
+if ($MyInvocation.InvocationName -ne '.') {
+    if ($Uninstall)  { Uninstall-ContextMenu }
+    elseif ($Open)   { Open-InDevcontainer $Open }
+    else             { Install-ContextMenu }
+}
