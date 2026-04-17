@@ -1,0 +1,52 @@
+[build-system]
+requires = ["uv_build>=0.10.0,<0.11.0"]
+build-backend = "uv_build"
+
+[project]
+name = "code-devcontainer"
+version = "0.1.0"
+description = "Open folders in VS Code devcontainers from Nautilus and the CLI"
+authors = [{ name = "", email = "" }]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "typer>=0.12",
+]
+
+[project.scripts]
+dcode = "code_devcontainer.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-cov",
+    "pytest-mock",
+    "pytest-asyncio",
+    "ruff",
+    "ty",
+]
+
+[tool.uv]
+package = true
+exclude-newer = "3d"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=code_devcontainer --cov-report=term-missing --cov-report=xml"
+asyncio_mode = "auto"
+
+[tool.coverage.run]
+branch = true
+source = ["code_devcontainer"]
+
+[tool.coverage.report]
+show_missing = true
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
