@@ -41,10 +41,15 @@ Right-click any folder (or the background of an open folder) and choose **Open i
 
 ## Windows — Explorer context menu
 
-```powershell
-.\windows\open-devcontainer.ps1          # install context menu entry
-.\windows\open-devcontainer.ps1 -Uninstall  # remove it
-```
+**Option 1 — Installer (recommended)**
+Download `code-devcontainer-setup.exe` from the [latest GitHub release](../../releases/latest)
+and run it. No admin rights required.
+
+**Option 2 — PowerShell script**
+Download `open-devcontainer.ps1` from the same release, then:
+
+    .\open-devcontainer.ps1          # install context menu entry
+    .\open-devcontainer.ps1 -Uninstall  # remove it
 
 No admin rights required. The script adds an `HKCU` registry entry.
 
