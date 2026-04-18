@@ -6,12 +6,33 @@ build-backend = "uv_build"
 name = "code-devcontainer"
 version = "0.1.0"
 description = "Open folders in VS Code devcontainers from Nautilus and the CLI"
-authors = [{ name = "", email = "" }]
+authors = [{ name = "Stephen Mott", email = "stephen@mott.email" }]
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.10"
+keywords = ["devcontainer", "vscode", "docker", "nautilus"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Utilities",
+]
 dependencies = [
     "typer>=0.12",
 ]
+
+[project.urls]
+Homepage = "https://github.com/SrzStephen/devcontainer-context-menu"
+Repository = "https://github.com/SrzStephen/devcontainer-context-menu"
+Issues = "https://github.com/SrzStephen/devcontainer-context-menu/issues"
 
 [project.scripts]
 dcode = "code_devcontainer.cli:app"
