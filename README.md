@@ -65,4 +65,4 @@ just typecheck   # ty check
 ## Release
 
 Trigger the **Release** workflow in GitHub Actions and choose `patch`, `minor`, or `major`.
-This bumps the version, publishes to PyPI, builds a `.deb`, and creates a GitHub release with all assets attached.
+This bumps the version, publishes to PyPI, builds a `.deb` and Windows installer, and creates a GitHub release with all assets attached.
