@@ -447,3 +447,4 @@ vite.config.ts.timestamp-*
 .worktrees/
 pkg/DEBIAN/control
 pkg/usr/bin/dcode
+pkg/**

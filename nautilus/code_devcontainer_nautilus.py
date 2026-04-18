@@ -7,7 +7,7 @@ from pathlib import Path
 
 import gi
 
-gi.require_version("Nautilus", "3.0")
+gi.require_version("Nautilus", "4.0")
 gi.require_version("GLib", "2.0")
 
 from gi.repository import GLib, GObject, Nautilus  # noqa: E402
@@ -23,9 +23,7 @@ class DevcontainerMenuProvider(GObject.GObject, Nautilus.MenuProvider):
         local_path = urllib.parse.unquote(GLib.filename_from_uri(uri)[0])
         open_devcontainer(Path(local_path))
 
-    def get_file_items(
-        self, files: list[Nautilus.FileInfo]
-    ) -> list[Nautilus.MenuItem]:
+    def get_file_items(self, files: list[Nautilus.FileInfo]) -> list[Nautilus.MenuItem]:
         if len(files) != 1 or files[0].get_file_type() != Nautilus.FileType.DIRECTORY:
             return []
         uri = files[0].get_uri()

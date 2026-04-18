@@ -33,9 +33,7 @@ def strip_jsonc_comments(text: str) -> str:
                 continue
             elif c == "/" and i + 1 < len(text) and text[i + 1] == "*":
                 i += 2
-                while i + 1 < len(text) and not (
-                    text[i] == "*" and text[i + 1] == "/"
-                ):
+                while i + 1 < len(text) and not (text[i] == "*" and text[i + 1] == "/"):
                     i += 1
                 i += 2
                 continue

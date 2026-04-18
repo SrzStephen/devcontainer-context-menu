@@ -1,7 +1,10 @@
 """Tests for core devcontainer module."""
 
 import json
+from unittest.mock import patch
+
 import pytest
+
 from code_devcontainer.devcontainer import (
     build_folder_uri,
     get_container_workspace,
@@ -9,8 +12,8 @@ from code_devcontainer.devcontainer import (
     strip_jsonc_comments,
 )
 
-
 # ── strip_jsonc_comments ──────────────────────────────────────────────────────
+
 
 def test_strip_jsonc_plain_json():
     assert strip_jsonc_comments('{"a": 1}') == '{"a": 1}'
@@ -53,6 +56,7 @@ def test_strip_jsonc_result_is_valid_json():
 
 
 # ── get_container_workspace ───────────────────────────────────────────────────
+
 
 def test_workspace_no_config(tmp_path):
     assert get_container_workspace(tmp_path) == f"/workspaces/{tmp_path.name}"
@@ -97,11 +101,15 @@ def test_workspace_malformed_json_falls_back(tmp_path):
 
 # ── build_folder_uri ──────────────────────────────────────────────────────────
 
+
 def test_build_folder_uri_format(tmp_path):
     uri = build_folder_uri(tmp_path)
     abs_path = str(tmp_path.resolve())
     expected_hex = abs_path.encode("utf-8").hex()
-    assert uri == f"vscode-remote://dev-container+{expected_hex}/workspaces/{tmp_path.name}"
+    assert (
+        uri
+        == f"vscode-remote://dev-container+{expected_hex}/workspaces/{tmp_path.name}"
+    )
 
 
 def test_build_folder_uri_uses_workspace_folder(tmp_path):
@@ -112,19 +120,22 @@ def test_build_folder_uri_uses_workspace_folder(tmp_path):
 
 # ── open_devcontainer ─────────────────────────────────────────────────────────
 
-from unittest.mock import patch, MagicMock
-
 
 def test_open_devcontainer_raises_if_no_code(tmp_path):
-    with patch("code_devcontainer.devcontainer.shutil.which", return_value=None):
-        with pytest.raises(FileNotFoundError, match="code.*not found"):
-            open_devcontainer(tmp_path)
+    with (
+        patch("code_devcontainer.devcontainer.shutil.which", return_value=None),
+        pytest.raises(FileNotFoundError, match="code.*not found"),
+    ):
+        open_devcontainer(tmp_path)
 
 
 def test_open_devcontainer_calls_popen(tmp_path):
-    with patch(
-        "code_devcontainer.devcontainer.shutil.which", return_value="/usr/bin/code"
-    ), patch("code_devcontainer.devcontainer.subprocess.Popen") as mock_popen:
+    with (
+        patch(
+            "code_devcontainer.devcontainer.shutil.which", return_value="/usr/bin/code"
+        ),
+        patch("code_devcontainer.devcontainer.subprocess.Popen") as mock_popen,
+    ):
         open_devcontainer(tmp_path)
 
     mock_popen.assert_called_once()
