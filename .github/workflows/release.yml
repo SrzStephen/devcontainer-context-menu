@@ -46,6 +46,18 @@ jobs:
       - name: Build .deb
         run: debian/build.sh
 
+      - name: Build Windows installer
+        run: |
+          mkdir -p dist
+          docker run --rm \
+            -v "${{ github.workspace }}/windows:/work" \
+            -v "${{ github.workspace }}/dist:/dist" \
+            amake/innosetup \
+            installer.iss /DAppVersion=${{ steps.version.outputs.version }}
+
+      - name: Stage PowerShell script
+        run: cp windows/open-devcontainer.ps1 dist/
+
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
 
