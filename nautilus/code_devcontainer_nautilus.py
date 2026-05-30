@@ -7,7 +7,12 @@ from pathlib import Path
 
 import gi
 
-gi.require_version("Nautilus", "4.0")
+for _v in ("4.1", "4.0", "3.0"):
+    try:
+        gi.require_version("Nautilus", _v)
+        break
+    except ValueError:
+        continue
 gi.require_version("GLib", "2.0")
 
 from gi.repository import GLib, GObject, Nautilus  # noqa: E402
@@ -23,7 +28,9 @@ class DevcontainerMenuProvider(GObject.GObject, Nautilus.MenuProvider):
         local_path = urllib.parse.unquote(GLib.filename_from_uri(uri)[0])
         open_devcontainer(Path(local_path))
 
-    def get_file_items(self, files: list[Nautilus.FileInfo]) -> list[Nautilus.MenuItem]:
+    def get_file_items(self, *args: object) -> list[Nautilus.MenuItem]:
+        # Nautilus 4.x passes (files); Nautilus 3.x passes (window, files).
+        files: list[Nautilus.FileInfo] = args[-1]  # type: ignore[assignment]
         if len(files) != 1 or files[0].get_file_type() != Nautilus.FileType.DIRECTORY:
             return []
         uri = files[0].get_uri()
@@ -35,9 +42,9 @@ class DevcontainerMenuProvider(GObject.GObject, Nautilus.MenuProvider):
         item.connect("activate", self._open, uri)
         return [item]
 
-    def get_background_items(
-        self, current_folder: Nautilus.FileInfo
-    ) -> list[Nautilus.MenuItem]:
+    def get_background_items(self, *args: object) -> list[Nautilus.MenuItem]:
+        # Nautilus 4.x passes (folder); Nautilus 3.x passes (window, folder).
+        current_folder: Nautilus.FileInfo = args[-1]  # type: ignore[assignment]
         uri = current_folder.get_uri()
         item = Nautilus.MenuItem(
             name="DevcontainerMenuProvider::open_bg",

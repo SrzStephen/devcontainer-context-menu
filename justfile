@@ -1,6 +1,6 @@
 default: all
 
-all: lint typecheck test
+all: lint typecheck test-full
 
 lint:
     uvx ruff check .
@@ -37,11 +37,3 @@ pre-commit:
 setup:
     uv sync --all-groups
     uv run pre-commit install
-
-build-windows:
-	mkdir -p dist
-	docker run --rm \
-	  -v "$(pwd)/windows:/work" \
-	  -v "$(pwd)/dist:/dist" \
-	  amake/innosetup \
-	  installer.iss /DAppVersion=0.0.0-dev
