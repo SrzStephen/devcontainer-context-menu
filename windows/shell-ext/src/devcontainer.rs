@@ -113,6 +113,63 @@ pub fn build_folder_uri(folder: &Path) -> String {
     format!("vscode-remote://dev-container+{hex}{workspace}")
 }
 
+/// VS Code fallback path used when `code` is not on PATH (parity with PS1).
+pub const CODE_FALLBACK: &str = r"C:\Program Files\Microsoft VS Code\bin\code.cmd";
+
+/// Resolve the `code` launcher. `which` looks up a command on PATH (returns the
+/// resolved path); `exists` checks a literal path. Injected for testability.
+pub fn resolve_code_command(
+    which: impl Fn(&str) -> Option<String>,
+    exists: impl Fn(&str) -> bool,
+) -> Option<String> {
+    if let Some(found) = which("code") {
+        return Some(found);
+    }
+    if exists(CODE_FALLBACK) {
+        return Some(CODE_FALLBACK.to_string());
+    }
+    None
+}
+
+/// Launch `code --folder-uri <uri>` for the given folder. Windows-only spawn.
+/// Returns `Err` with a human-readable message if VS Code can't be found or
+/// the process can't start; callers surface that via a message box.
+#[cfg(windows)]
+pub fn open_in_devcontainer(folder: &Path) -> Result<(), String> {
+    use std::process::Command;
+
+    let code = resolve_code_command(
+        |name| which_on_path(name),
+        |p| Path::new(p).exists(),
+    )
+    .ok_or_else(|| {
+        "VS Code not found. Install VS Code and ensure 'code' is in PATH.".to_string()
+    })?;
+
+    let uri = build_folder_uri(folder);
+    Command::new(code)
+        .args(["--folder-uri", &uri])
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Failed to launch VS Code: {e}"))
+}
+
+/// Minimal PATH lookup for `code`/`code.cmd`/`code.exe` on Windows.
+#[cfg(windows)]
+fn which_on_path(name: &str) -> Option<String> {
+    let path = std::env::var_os("PATH")?;
+    let exts = ["", ".cmd", ".exe", ".bat"];
+    for dir in std::env::split_paths(&path) {
+        for ext in exts {
+            let candidate = dir.join(format!("{name}{ext}"));
+            if candidate.is_file() {
+                return Some(candidate.to_string_lossy().to_string());
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -292,6 +349,24 @@ mod tests {
     #[test]
     fn hex_encode_is_lowercase() {
         assert_eq!(hex_encode(b"/ab"), "2f6162");
+    }
+
+    #[test]
+    fn resolve_code_prefers_path_hit() {
+        let resolved = resolve_code_command(|_| Some("C:\\path\\code.cmd".into()), |_| false);
+        assert_eq!(resolved.as_deref(), Some("C:\\path\\code.cmd"));
+    }
+
+    #[test]
+    fn resolve_code_falls_back_to_program_files() {
+        let resolved = resolve_code_command(|_| None, |p| p == CODE_FALLBACK);
+        assert_eq!(resolved.as_deref(), Some(CODE_FALLBACK));
+    }
+
+    #[test]
+    fn resolve_code_none_when_missing() {
+        let resolved = resolve_code_command(|_| None, |_| false);
+        assert_eq!(resolved, None);
     }
 
     /// Minimal throwaway temp dir helper (avoids a dev-dependency).
