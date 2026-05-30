@@ -86,6 +86,33 @@ pub fn container_workspace(folder: &Path) -> String {
     default
 }
 
+use std::fmt::Write as _;
+
+/// Lowercase hex of the given bytes (matches Python `.hex()`).
+pub fn hex_encode(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(s, "{b:02x}");
+    }
+    s
+}
+
+/// The host filesystem path string VS Code expects in the dev-container URI.
+/// Canonicalizes when possible; on Windows strips the `\\?\` verbatim prefix
+/// so the hex matches a normal drive path (parity with the PS1 ProviderPath).
+pub fn host_path_string(folder: &Path) -> String {
+    let canonical = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    let s = canonical.to_string_lossy().to_string();
+    s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s)
+}
+
+/// Build the `vscode-remote://dev-container+<hex><workspace>` URI.
+pub fn build_folder_uri(folder: &Path) -> String {
+    let hex = hex_encode(host_path_string(folder).as_bytes());
+    let workspace = container_workspace(folder);
+    format!("vscode-remote://dev-container+{hex}{workspace}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,6 +262,36 @@ mod tests {
             dir.path().file_name().unwrap().to_str().unwrap()
         );
         assert_eq!(container_workspace(dir.path()), expected);
+    }
+
+    #[test]
+    fn build_folder_uri_format() {
+        let dir = tempdir();
+        let uri = build_folder_uri(dir.path());
+        let host = host_path_string(dir.path());
+        let expected_hex = hex_encode(host.as_bytes());
+        let name = dir.path().file_name().unwrap().to_str().unwrap();
+        assert_eq!(
+            uri,
+            format!("vscode-remote://dev-container+{expected_hex}/workspaces/{name}")
+        );
+    }
+
+    #[test]
+    fn build_folder_uri_uses_workspace_folder() {
+        let dir = tempdir();
+        std::fs::write(
+            dir.path().join("devcontainer.json"),
+            r#"{"workspaceFolder": "/custom"}"#,
+        )
+        .unwrap();
+        let uri = build_folder_uri(dir.path());
+        assert!(uri.ends_with("/custom"));
+    }
+
+    #[test]
+    fn hex_encode_is_lowercase() {
+        assert_eq!(hex_encode(b"/ab"), "2f6162");
     }
 
     /// Minimal throwaway temp dir helper (avoids a dev-dependency).
