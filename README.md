@@ -10,18 +10,52 @@ pip install code-devcontainer
 uvx code-devcontainer <path>
 ```
 
+## Required folder structure
+
+The **Open in Devcontainer** entry shows for *any* folder — selecting a single
+directory, or right-clicking the background of an open folder. No special files
+are needed for the menu item to appear.
+
+For the folder to actually open as a working devcontainer, VS Code needs a
+devcontainer config. Place it in either of these locations:
+
+```
+my-project/
+├── .devcontainer/
+│   └── devcontainer.json   # preferred
+└── ...
+
+# or, at the project root:
+
+my-project/
+├── devcontainer.json       # fallback
+└── ...
+```
+
+The config is resolved in this order:
+1. `.devcontainer/devcontainer.json`
+2. `devcontainer.json`
+
+If neither file exists, VS Code still opens the folder in Dev Containers mode and
+prompts you to create a configuration.
+
+`workspaceFolder` is read from the config when present; otherwise the container
+defaults to `/workspaces/<folder-name>`.
+
+A minimal `devcontainer.json`:
+
+```jsonc
+{
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu"
+}
+```
+
 ## CLI
 
 ```sh
 dcode              # opens the current directory
 dcode ~/my-project # opens the specified directory
 ```
-
-`devcontainer.json` is resolved in this order:
-1. `.devcontainer/devcontainer.json`
-2. `devcontainer.json`
-
-`workspaceFolder` is read from the config; otherwise defaults to `/workspaces/<folder-name>`.
 
 ## Linux — Nautilus context menu
 

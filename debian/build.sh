@@ -21,12 +21,18 @@ rm -rf "$PKG"
 mkdir -p \
   "$PKG/DEBIAN" \
   "$PKG/usr/bin" \
+  "$PKG/usr/lib/code-devcontainer" \
   "$PKG/usr/lib/python3/dist-packages" \
   "$PKG/usr/share/nautilus-python/extensions"
 
-# Build wheel and install into staging
+# Build wheel and install into a private directory to avoid conflicts with
+# system packages (e.g. python3-click) that own files in dist-packages.
 uv build
-pip install --target "$PKG/usr/lib/python3/dist-packages" dist/code_devcontainer-"${VERSION}"-*.whl
+pip install --target "$PKG/usr/lib/code-devcontainer" dist/code_devcontainer-"${VERSION}"-*.whl
+
+# .pth file makes the private install visible to all system Python processes,
+# including nautilus-python, without touching any system-owned paths.
+echo "/usr/lib/code-devcontainer" > "$PKG/usr/lib/python3/dist-packages/code-devcontainer.pth"
 
 # dcode wrapper
 cat > "$PKG/usr/bin/dcode" << 'WRAPPER'

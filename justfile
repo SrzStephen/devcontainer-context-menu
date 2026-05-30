@@ -24,8 +24,15 @@ test-py-fast:
 test-windows:
     pwsh -Command "Invoke-Pester windows/ -Output Detailed -PassThru | ForEach-Object { if (\$_.FailedCount -gt 0) { exit 1 } }"
 
+build-deb:
+    docker run --rm \
+        -v "{{justfile_directory()}}:/workspace" \
+        -w /workspace \
+        python:3.12-slim \
+        bash -c "apt-get update -qq && apt-get install -y -qq dpkg && pip install uv -q && bash debian/build.sh"
+
 test-deb:
-    bash debian/build.sh
+    just build-deb
     docker build -f tests/deb/Dockerfile -t code-devcontainer-test .
     docker run --rm code-devcontainer-test
 

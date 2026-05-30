@@ -43,11 +43,20 @@ def strip_jsonc_comments(text: str) -> str:
     return "".join(result)
 
 
-def get_container_workspace(folder: Path) -> str:
-    candidates = [
+def _config_candidates(folder: Path) -> list[Path]:
+    return [
         folder / ".devcontainer" / "devcontainer.json",
         folder / "devcontainer.json",
     ]
+
+
+def has_devcontainer_config(folder: Path) -> bool:
+    """True if the folder contains a devcontainer config in a known location."""
+    return any(path.exists() for path in _config_candidates(folder))
+
+
+def get_container_workspace(folder: Path) -> str:
+    candidates = _config_candidates(folder)
     for path in candidates:
         if not path.exists():
             continue

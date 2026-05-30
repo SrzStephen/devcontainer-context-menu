@@ -8,6 +8,7 @@ import pytest
 from code_devcontainer.devcontainer import (
     build_folder_uri,
     get_container_workspace,
+    has_devcontainer_config,
     open_devcontainer,
     strip_jsonc_comments,
 )
@@ -97,6 +98,25 @@ def test_workspace_jsonc_comments_parsed(tmp_path):
 def test_workspace_malformed_json_falls_back(tmp_path):
     (tmp_path / "devcontainer.json").write_text("{not valid json")
     assert get_container_workspace(tmp_path) == f"/workspaces/{tmp_path.name}"
+
+
+# ── has_devcontainer_config ───────────────────────────────────────────────────
+
+
+def test_has_config_false_when_none(tmp_path):
+    assert has_devcontainer_config(tmp_path) is False
+
+
+def test_has_config_true_for_devcontainer_subdir(tmp_path):
+    dc = tmp_path / ".devcontainer"
+    dc.mkdir()
+    (dc / "devcontainer.json").write_text("{}")
+    assert has_devcontainer_config(tmp_path) is True
+
+
+def test_has_config_true_for_root_json(tmp_path):
+    (tmp_path / "devcontainer.json").write_text("{}")
+    assert has_devcontainer_config(tmp_path) is True
 
 
 # ── build_folder_uri ──────────────────────────────────────────────────────────
