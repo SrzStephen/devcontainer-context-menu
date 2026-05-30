@@ -60,6 +60,32 @@ pub fn strip_jsonc_comments(text: &str) -> String {
     result
 }
 
+/// Read `workspaceFolder` from the resolved config, else `/workspaces/<name>`.
+/// On any read/parse error, falls back to the default (matches Python).
+pub fn container_workspace(folder: &Path) -> String {
+    let default = format!(
+        "/workspaces/{}",
+        folder.file_name().and_then(|n| n.to_str()).unwrap_or("")
+    );
+
+    for path in config_candidates(folder) {
+        if !path.exists() {
+            continue;
+        }
+        if let Ok(raw) = std::fs::read_to_string(&path) {
+            let stripped = strip_jsonc_comments(&raw);
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&stripped) {
+                if let Some(ws) = value.get("workspaceFolder").and_then(|v| v.as_str()) {
+                    return ws.to_string();
+                }
+            }
+        }
+        // Found a file but no usable workspaceFolder — stop searching.
+        break;
+    }
+    default
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,6 +156,85 @@ mod tests {
         let parsed: serde_json::Value =
             serde_json::from_str(&strip_jsonc_comments(text)).unwrap();
         assert_eq!(parsed["name"], "test");
+    }
+
+    #[test]
+    fn workspace_no_config() {
+        let dir = tempdir();
+        let expected = format!(
+            "/workspaces/{}",
+            dir.path().file_name().unwrap().to_str().unwrap()
+        );
+        assert_eq!(container_workspace(dir.path()), expected);
+    }
+
+    #[test]
+    fn workspace_from_devcontainer_subdir() {
+        let dir = tempdir();
+        let dc = dir.path().join(".devcontainer");
+        std::fs::create_dir(&dc).unwrap();
+        std::fs::write(dc.join("devcontainer.json"), r#"{"workspaceFolder": "/app"}"#).unwrap();
+        assert_eq!(container_workspace(dir.path()), "/app");
+    }
+
+    #[test]
+    fn workspace_from_root_json() {
+        let dir = tempdir();
+        std::fs::write(
+            dir.path().join("devcontainer.json"),
+            r#"{"workspaceFolder": "/myapp"}"#,
+        )
+        .unwrap();
+        assert_eq!(container_workspace(dir.path()), "/myapp");
+    }
+
+    #[test]
+    fn workspace_prefers_subdir_over_root() {
+        let dir = tempdir();
+        let dc = dir.path().join(".devcontainer");
+        std::fs::create_dir(&dc).unwrap();
+        std::fs::write(dc.join("devcontainer.json"), r#"{"workspaceFolder": "/subdir"}"#).unwrap();
+        std::fs::write(
+            dir.path().join("devcontainer.json"),
+            r#"{"workspaceFolder": "/root"}"#,
+        )
+        .unwrap();
+        assert_eq!(container_workspace(dir.path()), "/subdir");
+    }
+
+    #[test]
+    fn workspace_no_workspace_folder_key() {
+        let dir = tempdir();
+        std::fs::write(dir.path().join("devcontainer.json"), r#"{"name": "mydev"}"#).unwrap();
+        let expected = format!(
+            "/workspaces/{}",
+            dir.path().file_name().unwrap().to_str().unwrap()
+        );
+        assert_eq!(container_workspace(dir.path()), expected);
+    }
+
+    #[test]
+    fn workspace_jsonc_comments_parsed() {
+        let dir = tempdir();
+        let dc = dir.path().join(".devcontainer");
+        std::fs::create_dir(&dc).unwrap();
+        std::fs::write(
+            dc.join("devcontainer.json"),
+            "// header\n{\"workspaceFolder\": \"/app\"}",
+        )
+        .unwrap();
+        assert_eq!(container_workspace(dir.path()), "/app");
+    }
+
+    #[test]
+    fn workspace_malformed_json_falls_back() {
+        let dir = tempdir();
+        std::fs::write(dir.path().join("devcontainer.json"), "{not valid json").unwrap();
+        let expected = format!(
+            "/workspaces/{}",
+            dir.path().file_name().unwrap().to_str().unwrap()
+        );
+        assert_eq!(container_workspace(dir.path()), expected);
     }
 
     /// Minimal throwaway temp dir helper (avoids a dev-dependency).
