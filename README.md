@@ -12,12 +12,9 @@ uvx code-devcontainer <path>
 
 ## Required folder structure
 
-The **Open in Devcontainer** entry shows for *any* folder — selecting a single
-directory, or right-clicking the background of an open folder. No special files
-are needed for the menu item to appear.
-
-For the folder to actually open as a working devcontainer, VS Code needs a
-devcontainer config. Place it in either of these locations:
+The **Open in Devcontainer** entry appears only for folders that contain a
+devcontainer config — either by selecting a single directory or right-clicking
+the background of an open folder. Place the config in either of these locations:
 
 ```
 my-project/
@@ -75,17 +72,13 @@ Right-click any folder (or the background of an open folder) and choose **Open i
 
 ## Windows — Explorer context menu
 
-**Option 1 — Installer (recommended)**
 Download `code-devcontainer-setup.exe` from the [latest GitHub release](../../releases/latest)
 and run it. No admin rights required.
 
-**Option 2 — PowerShell script**
-Download `open-devcontainer.ps1` from the same release, then:
-
-    .\open-devcontainer.ps1          # install context menu entry
-    .\open-devcontainer.ps1 -Uninstall  # remove it
-
-No admin rights required. The script adds an `HKCU` registry entry.
+Right-click any folder (or the background of an open folder) that contains a
+devcontainer config and choose **Open in Devcontainer**. The entry only appears
+for folders that have a config. Uninstall from **Settings → Apps** ("Open in
+Devcontainer").
 
 ## Development
 
