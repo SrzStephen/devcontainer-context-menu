@@ -39,18 +39,23 @@ jobs:
           name: coverage-${{ matrix.python-version }}
           path: coverage.xml
 
-  test-powershell:
+  test-rust:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Pester
-        shell: pwsh
-        run: Install-Module Pester -Force -Scope CurrentUser
-      - name: Run Pester tests
-        shell: pwsh
-        run: |
-          $result = Invoke-Pester windows/ -Output Detailed -PassThru
-          exit $result.FailedCount
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Unit tests (pure logic)
+        run: cargo test --manifest-path windows/shell-ext/Cargo.toml
+
+  build-windows-dll:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Build shell-ext DLL
+        run: cargo build --release --target x86_64-pc-windows-msvc --manifest-path windows/shell-ext/Cargo.toml
 
   test-deb:
     runs-on: ubuntu-latest
