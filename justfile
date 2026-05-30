@@ -13,7 +13,7 @@ lint-fix:
 typecheck:
     uv run ty check src/
 
-test: test-py test-windows
+test: test-py test-rust
 
 test-py:
     uv run pytest -rsx
@@ -21,8 +21,8 @@ test-py:
 test-py-fast:
     uv run pytest --no-cov -rsx
 
-test-windows:
-    pwsh -Command "Invoke-Pester windows/ -Output Detailed -PassThru | ForEach-Object { if (\$_.FailedCount -gt 0) { exit 1 } }"
+test-rust:
+    cargo test --manifest-path windows/shell-ext/Cargo.toml
 
 build-deb:
     docker run --rm \
