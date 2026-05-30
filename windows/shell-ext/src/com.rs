@@ -12,8 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 use crate::devcontainer;
 
 /// Fixed CLSID for this shell extension. See plan pre-flight.
-pub const CLSID_OPEN_DEVCONTAINER: GUID =
-    GUID::from_u128(0x7b9e4c2a_1f3d_4e5a_8c6b_9d0e1f2a3b4c);
+pub const CLSID_OPEN_DEVCONTAINER: GUID = GUID::from_u128(0x7b9e4c2a_1f3d_4e5a_8c6b_9d0e1f2a3b4c);
 
 const MENU_TITLE: PCWSTR = w!("Open in Devcontainer");
 

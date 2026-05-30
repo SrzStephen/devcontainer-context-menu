@@ -138,13 +138,10 @@ pub fn resolve_code_command(
 pub fn open_in_devcontainer(folder: &Path) -> Result<(), String> {
     use std::process::Command;
 
-    let code = resolve_code_command(
-        |name| which_on_path(name),
-        |p| Path::new(p).exists(),
-    )
-    .ok_or_else(|| {
-        "VS Code not found. Install VS Code and ensure 'code' is in PATH.".to_string()
-    })?;
+    let code = resolve_code_command(|name| which_on_path(name), |p| Path::new(p).exists())
+        .ok_or_else(|| {
+            "VS Code not found. Install VS Code and ensure 'code' is in PATH.".to_string()
+        })?;
 
     let uri = build_folder_uri(folder);
     Command::new(code)
@@ -203,17 +200,26 @@ mod tests {
 
     #[test]
     fn strip_jsonc_line_comment() {
-        assert_eq!(strip_jsonc_comments("// comment\n{\"a\": 1}"), "\n{\"a\": 1}");
+        assert_eq!(
+            strip_jsonc_comments("// comment\n{\"a\": 1}"),
+            "\n{\"a\": 1}"
+        );
     }
 
     #[test]
     fn strip_jsonc_block_comment() {
-        assert_eq!(strip_jsonc_comments(r#"/* comment */{"a": 1}"#), r#"{"a": 1}"#);
+        assert_eq!(
+            strip_jsonc_comments(r#"/* comment */{"a": 1}"#),
+            r#"{"a": 1}"#
+        );
     }
 
     #[test]
     fn strip_jsonc_inline_line_comment() {
-        assert_eq!(strip_jsonc_comments(r#"{"a": 1} // trailing"#), r#"{"a": 1} "#);
+        assert_eq!(
+            strip_jsonc_comments(r#"{"a": 1} // trailing"#),
+            r#"{"a": 1} "#
+        );
     }
 
     #[test]
@@ -237,8 +243,7 @@ mod tests {
     #[test]
     fn strip_jsonc_result_is_valid_json() {
         let text = "// header\n{\"name\": \"test\" /* , \"unused\": 1 */}";
-        let parsed: serde_json::Value =
-            serde_json::from_str(&strip_jsonc_comments(text)).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&strip_jsonc_comments(text)).unwrap();
         assert_eq!(parsed["name"], "test");
     }
 
@@ -257,7 +262,11 @@ mod tests {
         let dir = tempdir();
         let dc = dir.path().join(".devcontainer");
         std::fs::create_dir(&dc).unwrap();
-        std::fs::write(dc.join("devcontainer.json"), r#"{"workspaceFolder": "/app"}"#).unwrap();
+        std::fs::write(
+            dc.join("devcontainer.json"),
+            r#"{"workspaceFolder": "/app"}"#,
+        )
+        .unwrap();
         assert_eq!(container_workspace(dir.path()), "/app");
     }
 
@@ -277,7 +286,11 @@ mod tests {
         let dir = tempdir();
         let dc = dir.path().join(".devcontainer");
         std::fs::create_dir(&dc).unwrap();
-        std::fs::write(dc.join("devcontainer.json"), r#"{"workspaceFolder": "/subdir"}"#).unwrap();
+        std::fs::write(
+            dc.join("devcontainer.json"),
+            r#"{"workspaceFolder": "/subdir"}"#,
+        )
+        .unwrap();
         std::fs::write(
             dir.path().join("devcontainer.json"),
             r#"{"workspaceFolder": "/root"}"#,
