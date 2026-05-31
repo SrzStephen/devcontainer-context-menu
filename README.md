@@ -1,6 +1,6 @@
-# code-devcontainer
+# DevContainer Context Menu
 
-Open any folder as a VS Code devcontainer — from a context menu or the terminal.
+Open any folder as a VS Code (or compatible fork) Devcontainer — from a context menu or the terminal.
 
 ## Support
 - Windows via a Rust based COM extension
