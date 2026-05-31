@@ -35,7 +35,7 @@ Repository = "https://github.com/SrzStephen/devcontainer-context-menu"
 Issues = "https://github.com/SrzStephen/devcontainer-context-menu/issues"
 
 [project.scripts]
-code-devcontainer = "code_devcontainer.cli:app"
+code-devcontainer = "devcontainer_context_menu.cli:app"
 
 [dependency-groups]
 dev = [
@@ -53,12 +53,12 @@ exclude-newer = "3d"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=code_devcontainer --cov-report=term-missing --cov-report=xml"
+addopts = "--cov=devcontainer_context_menu --cov-report=term-missing --cov-report=xml"
 asyncio_mode = "auto"
 
 [tool.coverage.run]
 branch = true
-source = ["code_devcontainer"]
+source = ["devcontainer_context_menu"]
 
 [tool.coverage.report]
 show_missing = true

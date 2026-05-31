@@ -5,13 +5,13 @@ from unittest.mock import patch
 
 from typer.testing import CliRunner
 
-from code_devcontainer.cli import app
+from devcontainer_context_menu.cli import app
 
 runner = CliRunner()
 
 
 def test_dcode_explicit_path_calls_open(tmp_path):
-    with patch("code_devcontainer.cli.open_devcontainer") as mock_open:
+    with patch("devcontainer_context_menu.cli.open_devcontainer") as mock_open:
         result = runner.invoke(app, [str(tmp_path)])
     assert result.exit_code == 0
     mock_open.assert_called_once_with(tmp_path)
@@ -33,7 +33,7 @@ def test_dcode_file_path_exits_1(tmp_path):
 
 def test_dcode_default_uses_cwd(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    with patch("code_devcontainer.cli.open_devcontainer") as mock_open:
+    with patch("devcontainer_context_menu.cli.open_devcontainer") as mock_open:
         result = runner.invoke(app, [])
     assert result.exit_code == 0
     mock_open.assert_called_once()

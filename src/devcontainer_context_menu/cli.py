@@ -6,7 +6,7 @@ from pathlib import Path
 
 import typer
 
-from code_devcontainer.devcontainer import open_devcontainer
+from devcontainer_context_menu.devcontainer import open_devcontainer
 
 app = typer.Typer(help="Open a folder in a VS Code devcontainer.")
 

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from code_devcontainer.devcontainer import (
+from devcontainer_context_menu.devcontainer import (
     build_folder_uri,
     get_container_workspace,
     has_devcontainer_config,
@@ -143,7 +143,7 @@ def test_build_folder_uri_uses_workspace_folder(tmp_path):
 
 def test_open_devcontainer_raises_if_no_code(tmp_path):
     with (
-        patch("code_devcontainer.devcontainer.shutil.which", return_value=None),
+        patch("devcontainer_context_menu.devcontainer.shutil.which", return_value=None),
         pytest.raises(FileNotFoundError, match="code.*not found"),
     ):
         open_devcontainer(tmp_path)
@@ -152,9 +152,9 @@ def test_open_devcontainer_raises_if_no_code(tmp_path):
 def test_open_devcontainer_calls_popen(tmp_path):
     with (
         patch(
-            "code_devcontainer.devcontainer.shutil.which", return_value="/usr/bin/code"
+            "devcontainer_context_menu.devcontainer.shutil.which", return_value="/usr/bin/code"
         ),
-        patch("code_devcontainer.devcontainer.subprocess.Popen") as mock_popen,
+        patch("devcontainer_context_menu.devcontainer.subprocess.Popen") as mock_popen,
     ):
         open_devcontainer(tmp_path)
 
