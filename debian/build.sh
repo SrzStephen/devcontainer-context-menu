@@ -11,8 +11,8 @@ print(d["project"]["version"])
 EOF
 )
 
-PKG="$ROOT/pkg"
-DEB_OUT="$ROOT/dist/code-devcontainer_${VERSION}_all.deb"
+PKG="$ROOT/debian/pkg"
+DEB_OUT="$ROOT/debian/build/code-devcontainer_${VERSION}_all.deb"
 
 # Clean staging area
 rm -rf "$PKG"
@@ -49,6 +49,6 @@ cp "$ROOT/nautilus/code_devcontainer_nautilus.py" \
 sed "s/<version>/$VERSION/" "$ROOT/debian/DEBIAN/control" > "$PKG/DEBIAN/control"
 
 # Build the .deb
-mkdir -p "$ROOT/dist"
+mkdir -p "$ROOT/debian/build"
 dpkg-deb --build --root-owner-group "$PKG" "$DEB_OUT"
 echo "Built: $DEB_OUT"
