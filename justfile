@@ -24,6 +24,25 @@ test-py-fast:
 test-rust:
     cargo test --manifest-path windows/shell-ext/Cargo.toml
 
+build-exe:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    VERSION=$(python3 -c "import tomllib; d=tomllib.load(open('pyproject.toml','rb')); print(d['project']['version'])")
+    docker run --rm \
+        -v "{{justfile_directory()}}:/workspace" \
+        -w /workspace \
+        rust:slim-bookworm \
+        bash -c "apt-get update -qq && apt-get install -y -qq mingw-w64 && rustup target add x86_64-pc-windows-gnu && cargo build --release --target x86_64-pc-windows-gnu --manifest-path windows/shell-ext/Cargo.toml"
+    cp "{{justfile_directory()}}/windows/shell-ext/target/x86_64-pc-windows-gnu/release/open_devcontainer.dll" \
+       "{{justfile_directory()}}/windows/"
+    mkdir -p "{{justfile_directory()}}/dist"
+    docker run --rm \
+        -v "{{justfile_directory()}}:/work" \
+        amake/innosetup \
+        /work/windows/installer.iss "/DAppVersion=${VERSION}"
+    rm -f "{{justfile_directory()}}/windows/open_devcontainer.dll"
+    echo "Built: {{justfile_directory()}}/dist/code-devcontainer-setup.exe"
+
 build-deb:
     docker run --rm \
         -v "{{justfile_directory()}}:/workspace" \

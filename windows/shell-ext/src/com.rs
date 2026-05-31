@@ -21,16 +21,16 @@ const MENU_TITLE: PCWSTR = w!("Open in Devcontainer");
 pub struct OpenDevcontainerCommand;
 
 impl IExplorerCommand_Impl for OpenDevcontainerCommand_Impl {
-    fn GetTitle(&self, _items: Ref<IShellItemArray>) -> Result<PWSTR> {
+    fn GetTitle(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
         // Return a heap copy; Explorer frees it with CoTaskMemFree.
         Ok(copy_to_pwstr(MENU_TITLE))
     }
 
-    fn GetIcon(&self, _items: Ref<IShellItemArray>) -> Result<PWSTR> {
+    fn GetIcon(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
         Err(E_NOTIMPL.into())
     }
 
-    fn GetToolTip(&self, _items: Ref<IShellItemArray>) -> Result<PWSTR> {
+    fn GetToolTip(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
         Err(E_NOTIMPL.into())
     }
 
@@ -38,15 +38,15 @@ impl IExplorerCommand_Impl for OpenDevcontainerCommand_Impl {
         Ok(CLSID_OPEN_DEVCONTAINER)
     }
 
-    fn GetState(&self, items: Ref<IShellItemArray>, _slow: BOOL) -> Result<u32> {
-        match clicked_folder(items.as_ref()) {
+    fn GetState(&self, items: Option<&IShellItemArray>, _slow: BOOL) -> Result<u32> {
+        match clicked_folder(items) {
             Some(path) if devcontainer::has_config(&path) => Ok(ECS_ENABLED.0 as u32),
             _ => Ok(ECS_HIDDEN.0 as u32),
         }
     }
 
-    fn Invoke(&self, items: Ref<IShellItemArray>, _ctx: Ref<IBindCtx>) -> Result<()> {
-        if let Some(path) = clicked_folder(items.as_ref()) {
+    fn Invoke(&self, items: Option<&IShellItemArray>, _ctx: Option<&IBindCtx>) -> Result<()> {
+        if let Some(path) = clicked_folder(items) {
             if let Err(message) = devcontainer::open_in_devcontainer(&path) {
                 show_error(&message);
             }

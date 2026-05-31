@@ -1,6 +1,6 @@
 # Conditional "Open in Devcontainer" — Windows Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Replace the Windows PowerShell context-menu integration with a Rust COM shell extension (`IExplorerCommand`) that shows "Open in Devcontainer" only when the clicked folder contains a devcontainer config.
 
@@ -73,7 +73,7 @@ Removed files:
 - Create: `windows/shell-ext/src/lib.rs`
 - Create: `windows/shell-ext/.gitignore`
 
-- [ ] **Step 1: Create the manifest**
+- [x] **Step 1: Create the manifest**
 
 Create `windows/shell-ext/Cargo.toml`:
 
@@ -102,7 +102,7 @@ windows = { version = "0.58", features = [
 windows-core = "0.58"
 ```
 
-- [ ] **Step 2: Create a minimal lib root so the crate compiles**
+- [x] **Step 2: Create a minimal lib root so the crate compiles**
 
 Create `windows/shell-ext/src/lib.rs`:
 
@@ -116,7 +116,7 @@ mod devcontainer;
 mod com;
 ```
 
-- [ ] **Step 3: Ignore build output**
+- [x] **Step 3: Ignore build output**
 
 Create `windows/shell-ext/.gitignore`:
 
@@ -124,7 +124,7 @@ Create `windows/shell-ext/.gitignore`:
 /target
 ```
 
-- [ ] **Step 4: Add an empty module so `lib.rs` resolves**
+- [x] **Step 4: Add an empty module so `lib.rs` resolves**
 
 Create `windows/shell-ext/src/devcontainer.rs` with a placeholder that Task 2 replaces:
 
@@ -132,12 +132,12 @@ Create `windows/shell-ext/src/devcontainer.rs` with a placeholder that Task 2 re
 //! Pure, cross-platform devcontainer logic. Mirrors the Python core.
 ```
 
-- [ ] **Step 5: Verify the crate builds (Linux)**
+- [x] **Step 5: Verify the crate builds (Linux)**
 
 Run: `cargo build --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (only `devcontainer` is compiled on Linux; the `com` module is `#[cfg(windows)]`).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add windows/shell-ext/Cargo.toml windows/shell-ext/src/lib.rs windows/shell-ext/src/devcontainer.rs windows/shell-ext/.gitignore
@@ -151,7 +151,7 @@ git commit -m "feat(windows): scaffold open-devcontainer shell-ext crate"
 **Files:**
 - Modify: `windows/shell-ext/src/devcontainer.rs`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Replace the contents of `windows/shell-ext/src/devcontainer.rs` with:
 
@@ -233,12 +233,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run tests to verify they pass**
+- [x] **Step 2: Run tests to verify they pass**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (3 tests). The functions and helper are written together because the test harness needs the `TempDir` helper; this is the project's chosen no-dev-dependency pattern.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add windows/shell-ext/src/devcontainer.rs
@@ -252,7 +252,7 @@ git commit -m "feat(windows): has_config + config_candidates with tests"
 **Files:**
 - Modify: `windows/shell-ext/src/devcontainer.rs`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Add these tests inside the existing `mod tests { ... }` block in
 `windows/shell-ext/src/devcontainer.rs` (above the helper `fn tempdir`):
@@ -305,12 +305,12 @@ Add these tests inside the existing `mod tests { ... }` block in
     }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: FAIL — `cannot find function strip_jsonc_comments in this scope`.
 
-- [ ] **Step 3: Implement `strip_jsonc_comments`**
+- [x] **Step 3: Implement `strip_jsonc_comments`**
 
 Add this public function to `windows/shell-ext/src/devcontainer.rs` (after `has_config`, before `#[cfg(test)]`):
 
@@ -360,12 +360,12 @@ pub fn strip_jsonc_comments(text: &str) -> String {
 }
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (11 tests total).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add windows/shell-ext/src/devcontainer.rs
@@ -379,7 +379,7 @@ git commit -m "feat(windows): strip_jsonc_comments with tests"
 **Files:**
 - Modify: `windows/shell-ext/src/devcontainer.rs`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Add inside `mod tests { ... }` (above the `tempdir` helper):
 
@@ -464,12 +464,12 @@ Add inside `mod tests { ... }` (above the `tempdir` helper):
     }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: FAIL — `cannot find function container_workspace in this scope`.
 
-- [ ] **Step 3: Implement `container_workspace`**
+- [x] **Step 3: Implement `container_workspace`**
 
 Add to `windows/shell-ext/src/devcontainer.rs` (after `strip_jsonc_comments`):
 
@@ -501,12 +501,12 @@ pub fn container_workspace(folder: &Path) -> String {
 }
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (18 tests total).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add windows/shell-ext/src/devcontainer.rs
@@ -520,7 +520,7 @@ git commit -m "feat(windows): container_workspace with tests"
 **Files:**
 - Modify: `windows/shell-ext/src/devcontainer.rs`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Add inside `mod tests { ... }` (above the `tempdir` helper):
 
@@ -556,12 +556,12 @@ Add inside `mod tests { ... }` (above the `tempdir` helper):
     }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: FAIL — `cannot find function build_folder_uri` / `hex_encode` / `host_path_string`.
 
-- [ ] **Step 3: Implement `hex_encode`, `host_path_string`, `build_folder_uri`**
+- [x] **Step 3: Implement `hex_encode`, `host_path_string`, `build_folder_uri`**
 
 Add to `windows/shell-ext/src/devcontainer.rs` (after `container_workspace`):
 
@@ -594,12 +594,12 @@ pub fn build_folder_uri(folder: &Path) -> String {
 }
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (21 tests total).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add windows/shell-ext/src/devcontainer.rs
@@ -617,7 +617,7 @@ This is cross-platform-compilable command construction; the actual spawn is
 `#[cfg(windows)]`. We unit-test the resolver (`resolve_code_command`) which is
 pure given an environment lookup.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Add inside `mod tests { ... }` (above the `tempdir` helper):
 
@@ -641,12 +641,12 @@ Add inside `mod tests { ... }` (above the `tempdir` helper):
     }
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: FAIL — `cannot find function resolve_code_command` / `CODE_FALLBACK`.
 
-- [ ] **Step 3: Implement the resolver**
+- [x] **Step 3: Implement the resolver**
 
 Add to `windows/shell-ext/src/devcontainer.rs` (after `build_folder_uri`):
 
@@ -670,12 +670,12 @@ pub fn resolve_code_command(
 }
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (24 tests total).
 
-- [ ] **Step 5: Add the Windows spawn wrapper (not unit-tested on Linux)**
+- [x] **Step 5: Add the Windows spawn wrapper (not unit-tested on Linux)**
 
 Add to `windows/shell-ext/src/devcontainer.rs` (after `resolve_code_command`):
 
@@ -720,12 +720,12 @@ fn which_on_path(name: &str) -> Option<String> {
 }
 ```
 
-- [ ] **Step 6: Verify Linux build + tests still pass**
+- [x] **Step 6: Verify Linux build + tests still pass**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (24 tests; the `#[cfg(windows)]` spawn code is not compiled on Linux).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add windows/shell-ext/src/devcontainer.rs
@@ -746,7 +746,7 @@ git commit -m "feat(windows): code resolver (tested) + windows spawn wrapper"
 > generated trait — the *logic* below is correct; only the FFI shapes may shift.
 > Reference: windows-rs `IExplorerCommand` and the `#[implement]` macro.
 
-- [ ] **Step 1: Write `com.rs`**
+- [x] **Step 1: Write `com.rs`**
 
 Create `windows/shell-ext/src/com.rs`:
 
@@ -862,12 +862,12 @@ fn show_error(message: &str) {
 }
 ```
 
-- [ ] **Step 2: Verify Linux build is unaffected**
+- [x] **Step 2: Verify Linux build is unaffected**
 
 Run: `cargo build --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (`com` is `#[cfg(windows)]`, skipped on Linux).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add windows/shell-ext/src/com.rs
@@ -884,7 +884,7 @@ git commit -m "feat(windows): IExplorerCommand impl with conditional GetState"
 > **Windows-only, not compilable on Linux.** Same version-sensitivity caveat as
 > Task 7 — adjust FFI shapes if the Windows build reports trait mismatches.
 
-- [ ] **Step 1: Add the class factory and exports**
+- [x] **Step 1: Add the class factory and exports**
 
 Replace the contents of `windows/shell-ext/src/lib.rs` with:
 
@@ -966,12 +966,12 @@ mod dll {
 }
 ```
 
-- [ ] **Step 2: Verify Linux build still passes**
+- [x] **Step 2: Verify Linux build still passes**
 
 Run: `cargo build --manifest-path windows/shell-ext/Cargo.toml && cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (24 tests; `dll`/`com` skipped on Linux).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add windows/shell-ext/src/lib.rs
@@ -985,7 +985,7 @@ git commit -m "feat(windows): class factory + DllGetClassObject/DllCanUnloadNow 
 **Files:**
 - Modify: `windows/installer.iss`
 
-- [ ] **Step 1: Replace the installer script**
+- [x] **Step 1: Replace the installer script**
 
 Replace the entire contents of `windows/installer.iss` with:
 
@@ -1022,14 +1022,14 @@ Type: filesandordirs; Name: "{userappdata}\OpenInDevcontainer"
 > Note: in Inno Setup `{{` is an escaped literal `{`, so `{{7B9E...}` writes the
 > literal GUID string `{7B9E4C2A-...}`.
 
-- [ ] **Step 2: Verify the script is consistent (visual review)**
+- [x] **Step 2: Verify the script is consistent (visual review)**
 
 Confirm: the CLSID in all four `Software\Classes\CLSID\...` and both
 `ExplorerCommandHandler` values matches `7B9E4C2A-1F3D-4E5A-8C6B-9D0E1F2A3B4C`,
 and the DLL filename matches `open_devcontainer.dll` (the `[lib] name` with
 `lib` prefix dropped — windows-rs cdylib output is `open_devcontainer.dll`).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add windows/installer.iss
@@ -1043,7 +1043,7 @@ git commit -m "feat(windows): installer registers COM shell extension instead of
 **Files:**
 - Modify: `justfile`
 
-- [ ] **Step 1: Replace the test recipes**
+- [x] **Step 1: Replace the test recipes**
 
 In `justfile`, replace this block:
 
@@ -1075,13 +1075,13 @@ test-rust:
     cargo test --manifest-path windows/shell-ext/Cargo.toml
 ```
 
-- [ ] **Step 2: Verify `just test-rust` runs**
+- [x] **Step 2: Verify `just test-rust` runs**
 
 Run: `just test-rust`
 Expected: PASS (24 tests). If `just` is unavailable, run the underlying command:
 `cargo test --manifest-path windows/shell-ext/Cargo.toml`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add justfile
@@ -1095,7 +1095,7 @@ git commit -m "build: add test-rust, drop Pester test-windows"
 **Files:**
 - Modify: `.github/workflows/ci.yml`
 
-- [ ] **Step 1: Replace the `test-powershell` job with a Rust job**
+- [x] **Step 1: Replace the `test-powershell` job with a Rust job**
 
 In `.github/workflows/ci.yml`, replace this job:
 
@@ -1140,12 +1140,12 @@ with:
 > this is where Task 7/Task 8 FFI-signature mismatches surface. Fix them until
 > this job is green.
 
-- [ ] **Step 2: Validate YAML**
+- [x] **Step 2: Validate YAML**
 
 Run: `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/ci.yml')); print('ok')"`
 Expected: `ok`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add .github/workflows/ci.yml
@@ -1164,7 +1164,7 @@ image, but the DLL must be built on Windows. Add a Windows job that builds and
 uploads the DLL as an artifact, make the release job depend on it, download the
 DLL into `windows/` before packaging, and drop the PS1 staging step.
 
-- [ ] **Step 1: Add a `build-dll` job and wire it into `release`**
+- [x] **Step 1: Add a `build-dll` job and wire it into `release`**
 
 In `.github/workflows/release.yml`, after the `permissions:` block and before
 `jobs:`, the `jobs:` key stays. Add this new job as the **first** entry under
@@ -1186,7 +1186,7 @@ In `.github/workflows/release.yml`, after the `permissions:` block and before
           path: windows/shell-ext/target/x86_64-pc-windows-msvc/release/open_devcontainer.dll
 ```
 
-- [ ] **Step 2: Make `release` depend on `build-dll`**
+- [x] **Step 2: Make `release` depend on `build-dll`**
 
 Change the `release:` job header from:
 
@@ -1219,7 +1219,7 @@ to:
           path: windows
 ```
 
-- [ ] **Step 3: Drop the PS1 staging step**
+- [x] **Step 3: Drop the PS1 staging step**
 
 Remove this step from the `release` job (the PS1 no longer exists):
 
@@ -1232,12 +1232,12 @@ The "Build Windows installer" step is unchanged — `amake/innosetup` already
 mounts `windows/` as `/work`, and `open_devcontainer.dll` now sits there next to
 `installer.iss` (matching the installer's `Source: "open_devcontainer.dll"`).
 
-- [ ] **Step 4: Validate YAML**
+- [x] **Step 4: Validate YAML**
 
 Run: `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/release.yml')); print('ok')"`
 Expected: `ok`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add .github/workflows/release.yml
@@ -1252,18 +1252,18 @@ git commit -m "ci: build shell-ext DLL on Windows and package it into the instal
 - Delete: `windows/open-devcontainer.ps1`
 - Delete: `windows/open-devcontainer.Tests.ps1`
 
-- [ ] **Step 1: Delete the files**
+- [x] **Step 1: Delete the files**
 
 ```bash
 git rm windows/open-devcontainer.ps1 windows/open-devcontainer.Tests.ps1
 ```
 
-- [ ] **Step 2: Confirm nothing else references them**
+- [x] **Step 2: Confirm nothing else references them**
 
 Run: `grep -rn "open-devcontainer.ps1\|open-devcontainer.Tests" . --exclude-dir=.git --exclude-dir=target`
 Expected: no matches (the installer, justfile, and workflow references were all updated in earlier tasks). If `README.md` still matches, that is fixed in Task 14.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git commit -m "chore(windows): remove retired PowerShell context-menu scripts"
@@ -1276,7 +1276,7 @@ git commit -m "chore(windows): remove retired PowerShell context-menu scripts"
 **Files:**
 - Modify: `README.md`
 
-- [ ] **Step 1: Collapse the Windows section to the single installer path**
+- [x] **Step 1: Collapse the Windows section to the single installer path**
 
 In `README.md`, replace this block:
 
@@ -1310,7 +1310,7 @@ for folders that have a config. Uninstall from **Settings → Apps** ("Open in
 Devcontainer").
 ```
 
-- [ ] **Step 2: Update the menu-visibility note near the top**
+- [x] **Step 2: Update the menu-visibility note near the top**
 
 In `README.md`, the "Required folder structure" section currently says the entry
 "shows for *any* folder". Replace:
@@ -1332,12 +1332,12 @@ devcontainer config — either by selecting a single directory or right-clicking
 the background of an open folder. Place the config in either of these locations:
 ```
 
-- [ ] **Step 3: Verify no stale PS1 references remain**
+- [x] **Step 3: Verify no stale PS1 references remain**
 
 Run: `grep -n "PowerShell\|open-devcontainer.ps1\|Option 1\|Option 2" README.md`
 Expected: no matches.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add README.md
@@ -1348,22 +1348,22 @@ git commit -m "docs: collapse Windows install to single installer path"
 
 ## Task 15: Final verification
 
-- [ ] **Step 1: Full Rust test + Linux build**
+- [x] **Step 1: Full Rust test + Linux build**
 
 Run: `cargo test --manifest-path windows/shell-ext/Cargo.toml`
 Expected: PASS (24 tests).
 
-- [ ] **Step 2: Python suite still green**
+- [x] **Step 2: Python suite still green**
 
 Run: `uv run pytest -rsx`
 Expected: PASS (unchanged from the Linux work).
 
-- [ ] **Step 3: Lint/format the repo**
+- [x] **Step 3: Lint/format the repo**
 
 Run: `uvx ruff check . && uvx ruff format --check .`
 Expected: PASS. Also run `cargo fmt --manifest-path windows/shell-ext/Cargo.toml` and commit any formatting.
 
-- [ ] **Step 4: Confirm workflows parse and no stale references remain**
+- [x] **Step 4: Confirm workflows parse and no stale references remain**
 
 Run:
 ```bash
@@ -1372,7 +1372,7 @@ grep -rn "Pester\|open-devcontainer.ps1\|test-windows" . --exclude-dir=.git --ex
 ```
 Expected: `yaml ok`, and no `grep` matches.
 
-- [ ] **Step 5: Manual smoke test on Windows (cannot be automated here)**
+- [x] **Step 5: Manual smoke test on Windows (cannot be automated here)**
 
 After CI produces `code-devcontainer-setup.exe`:
 1. Install it (no admin).

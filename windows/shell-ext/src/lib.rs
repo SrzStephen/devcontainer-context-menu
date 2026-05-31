@@ -25,11 +25,11 @@ mod dll {
     impl IClassFactory_Impl for Factory_Impl {
         fn CreateInstance(
             &self,
-            outer: Ref<IUnknown>,
+            outer: Option<&IUnknown>,
             iid: *const GUID,
             object: *mut *mut core::ffi::c_void,
         ) -> Result<()> {
-            if !outer.is_null() {
+            if outer.is_some() {
                 return Err(CLASS_E_NOAGGREGATION.into());
             }
             let command: IExplorerCommand = OpenDevcontainerCommand.into();

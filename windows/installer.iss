@@ -6,7 +6,7 @@ PrivilegesRequired=lowest
 DefaultDirName={userappdata}\OpenInDevcontainer
 DisableProgramGroupPage=yes
 DisableDirPage=yes
-OutputDir=Z:\dist
+OutputDir=..\dist
 OutputBaseFilename=code-devcontainer-setup
 
 [Files]
