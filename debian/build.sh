@@ -28,7 +28,7 @@ mkdir -p \
 # Build wheel and install into a private directory to avoid conflicts with
 # system packages (e.g. python3-click) that own files in dist-packages.
 uv build
-pip install --target "$PKG/usr/lib/code-devcontainer" dist/devcontainer_context_menu-"${VERSION}"-*.whl
+uv pip install --target "$PKG/usr/lib/code-devcontainer" dist/devcontainer_context_menu-"${VERSION}"-*.whl
 
 # .pth file makes the private install visible to all system Python processes,
 # including nautilus-python, without touching any system-owned paths.
