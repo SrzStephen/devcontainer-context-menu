@@ -445,6 +445,8 @@ vite.config.ts.timestamp-*
 
 # Git worktrees
 .worktrees/
-pkg/DEBIAN/control
-pkg/usr/bin/dcode
-pkg/**
+
+# Build output directories
+debian/build/
+debian/pkg/
+windows/build/
