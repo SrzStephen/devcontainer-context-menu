@@ -2,13 +2,15 @@
 
 Open any folder as a VS Code devcontainer — from a context menu or the terminal.
 
-## Install
+## Support
+- Windows via a Rust based COM extension
+- Linux (Nautilus) via a python based nautilus extension
+- Command line via a `python uvx tool`, run uvx code-devcontainer <path>.
 
-```sh
-pip install code-devcontainer
-# or, using uvx (no install needed):
-uvx code-devcontainer <path>
-```
+## Changing editor
+All version of the extension take the first binary called `code` on your `PATH`.
+
+If you want to change to another VS Code fork such as `VSCodium` then make sure to add it to your `PATH`.
 
 ## Required folder structure
 
