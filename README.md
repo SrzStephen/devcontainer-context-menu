@@ -68,7 +68,9 @@ Then restart Nautilus:
 nautilus -q
 ```
 
-Right-click any folder (or the background of an open folder) and choose **Open in Devcontainer**.
+Right-click any folder (or the background of an open folder) that contains a
+devcontainer config and choose **Open in Devcontainer**. The entry only appears
+for folders that have a config.
 
 ## Windows — Explorer context menu
 
