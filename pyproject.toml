@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "code-devcontainer"
-version = "0.1.1"
+version = "0.1.2"
 description = "Open folders in VS Code devcontainers from Nautilus and the CLI"
 authors = [{ name = "Stephen Mott", email = "stephen@mott.email" }]
 readme = "README.md"
