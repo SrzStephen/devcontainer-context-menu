@@ -45,6 +45,7 @@ dev = [
     "pytest-asyncio",
     "ruff",
     "ty",
+    "pre-commit>=4.6.0",
 ]
 
 [tool.uv]

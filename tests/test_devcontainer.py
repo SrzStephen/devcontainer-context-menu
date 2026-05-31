@@ -152,7 +152,8 @@ def test_open_devcontainer_raises_if_no_code(tmp_path):
 def test_open_devcontainer_calls_popen(tmp_path):
     with (
         patch(
-            "devcontainer_context_menu.devcontainer.shutil.which", return_value="/usr/bin/code"
+            "devcontainer_context_menu.devcontainer.shutil.which",
+            return_value="/usr/bin/code",
         ),
         patch("devcontainer_context_menu.devcontainer.subprocess.Popen") as mock_popen,
     ):

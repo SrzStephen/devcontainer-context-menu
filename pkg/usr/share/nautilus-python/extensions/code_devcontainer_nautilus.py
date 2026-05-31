@@ -15,12 +15,11 @@ for _v in ("4.1", "4.0", "3.0"):
         continue
 gi.require_version("GLib", "2.0")
 
-from gi.repository import GLib, GObject, Nautilus  # noqa: E402
-
 from code_devcontainer.devcontainer import (  # noqa: E402
     has_devcontainer_config,
     open_devcontainer,
 )
+from gi.repository import GLib, GObject, Nautilus  # noqa: E402
 
 _LABEL = "Open in Devcontainer"
 _TIP = "Open this folder in a VS Code devcontainer"
