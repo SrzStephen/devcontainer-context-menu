@@ -17,7 +17,7 @@ gi.require_version("GLib", "2.0")
 
 from gi.repository import GLib, GObject, Nautilus  # noqa: E402
 
-from code_devcontainer.devcontainer import (  # noqa: E402
+from devcontainer_context_menu.devcontainer import (  # noqa: E402
     has_devcontainer_config,
     open_devcontainer,
 )
