@@ -49,6 +49,7 @@ jobs:
       - name: Build Windows installer
         run: |
           mkdir -p dist
+          chmod 777 dist
           docker run --rm \
             -v "${{ github.workspace }}/windows:/work" \
             -v "${{ github.workspace }}/dist:/dist" \
