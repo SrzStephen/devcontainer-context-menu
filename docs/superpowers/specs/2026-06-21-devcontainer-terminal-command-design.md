@@ -74,17 +74,29 @@ Mirrors of the above:
 
 ## CLI surface
 
-Add a `--terminal` / `-t` boolean flag to the existing single Typer command:
+Add a **separate console-script entrypoint**, `code-devcontainer-terminal`, parallel
+to the existing `code-devcontainer`:
 
 ```sh
-code-devcontainer --terminal [path]   # open a shell in the container
-code-devcontainer [path]              # unchanged: open the VS Code GUI
+code-devcontainer-terminal [path]   # open a shell in the container
+code-devcontainer [path]            # unchanged: open the VS Code GUI
 ```
 
-When `--terminal` is set, the command calls `open_devcontainer_terminal(folder)`;
-otherwise it calls today's `open_devcontainer(folder)`. The existing directory
-validation (must exist and be a directory) is unchanged and runs for both paths.
-The bare `code-devcontainer <path>` behavior is fully backward compatible.
+Implementation in `cli.py`: a second Typer app (e.g. `terminal_app`) with its own
+command that performs the same directory validation as the existing command (must
+exist and be a directory) and then calls `open_devcontainer_terminal(folder)`. The
+existing `app`/`code-devcontainer` command is untouched, so today's behavior is
+fully backward compatible.
+
+`pyproject.toml` `[project.scripts]` gains:
+
+```toml
+code-devcontainer = "devcontainer_context_menu.cli:app"
+code-devcontainer-terminal = "devcontainer_context_menu.cli:terminal_app"
+```
+
+The shared validation logic is factored into a small helper so both entrypoints
+resolve and check the folder identically.
 
 ## Nautilus surface (Linux)
 
@@ -144,8 +156,9 @@ while Windows pre-checks and shows a `MessageBox` without spawning.
 ## Testing
 
 - **Python**
-  - CLI dispatch: `--terminal` calls `open_devcontainer_terminal`; absence calls
-    `open_devcontainer`; directory validation still applies to both.
+  - CLI dispatch: the `code-devcontainer-terminal` entrypoint calls
+    `open_devcontainer_terminal`; the existing `code-devcontainer` entrypoint still
+    calls `open_devcontainer`; directory validation applies to both.
   - `build_terminal_shell_command` contains the `up`, `exec`, workspace-folder
     path, and the bash→sh selection.
   - `resolve_devcontainer_cli` raises with a helpful message when `which` returns
@@ -160,7 +173,8 @@ while Windows pre-checks and shows a `MessageBox` without spawning.
 ## Documentation
 
 Update `README.md`:
-- CLI section: document `code-devcontainer --terminal` (and the `dcode` shorthand).
+- CLI section: document the `code-devcontainer-terminal` command (and a `dterm`
+  shorthand parallel to `dcode`).
 - Linux and Windows sections: note the new **Open in Devcontainer Terminal**
   context-menu entry and that it requires the `devcontainer` CLI
   (`@devcontainers/cli`) on `PATH`.
