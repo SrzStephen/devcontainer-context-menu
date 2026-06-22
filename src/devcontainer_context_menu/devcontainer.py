@@ -139,3 +139,34 @@ def open_devcontainer_terminal(folder: Path) -> None:
     subprocess.run(
         [cli, "exec", "--workspace-folder", workspace, "/bin/sh", "-c", SHELL_SELECTION]
     )
+
+
+# Terminal emulators probed in order. x-terminal-emulator (Debian's configured
+# default) is tried first. gnome-terminal needs "--" before the command; the rest
+# (including x-terminal-emulator) take "-e".
+_TERMINAL_EMULATORS: list[tuple[str, str]] = [
+    ("x-terminal-emulator", "-e"),
+    ("gnome-terminal", "--"),
+    ("konsole", "-e"),
+    ("xfce4-terminal", "-e"),
+    ("xterm", "-e"),
+]
+
+
+def resolve_terminal_emulator() -> tuple[str, str] | None:
+    """Return (terminal_path, exec_flag) for the first available emulator, else None."""
+    for name, flag in _TERMINAL_EMULATORS:
+        found = shutil.which(name)
+        if found is not None:
+            return found, flag
+    return None
+
+
+def build_terminal_spawn_argv(folder: Path) -> list[str] | None:
+    """Full argv to spawn a terminal running the devcontainer shell command, or
+    None when no terminal emulator is available."""
+    resolved = resolve_terminal_emulator()
+    if resolved is None:
+        return None
+    term, flag = resolved
+    return [term, flag, "sh", "-c", build_terminal_shell_command(folder)]

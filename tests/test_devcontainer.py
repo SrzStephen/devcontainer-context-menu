@@ -269,3 +269,70 @@ def test_open_devcontainer_terminal_runs_up_then_exec(tmp_path):
     assert str(tmp_path) in up_args
     assert exec_args[:2] == ["/usr/bin/devcontainer", "exec"]
     assert exec_args[-3:] == ["/bin/sh", "-c", SHELL_SELECTION]
+
+
+# ── terminal-emulator resolution ──────────────────────────────────────────────
+
+
+def test_resolve_terminal_emulator_prefers_x_terminal_emulator():
+    from devcontainer_context_menu.devcontainer import resolve_terminal_emulator
+
+    # Everything is "present"; x-terminal-emulator must win, with the -e flag.
+    with patch(
+        "devcontainer_context_menu.devcontainer.shutil.which",
+        side_effect=lambda name: f"/usr/bin/{name}",
+    ):
+        term, flag = resolve_terminal_emulator()
+    assert term == "/usr/bin/x-terminal-emulator"
+    assert flag == "-e"
+
+
+def test_resolve_terminal_emulator_gnome_uses_double_dash():
+    from devcontainer_context_menu.devcontainer import resolve_terminal_emulator
+
+    # Only gnome-terminal present -> uses the "--" exec flag.
+    def which(name):
+        return "/usr/bin/gnome-terminal" if name == "gnome-terminal" else None
+
+    with patch(
+        "devcontainer_context_menu.devcontainer.shutil.which", side_effect=which
+    ):
+        term, flag = resolve_terminal_emulator()
+    assert term == "/usr/bin/gnome-terminal"
+    assert flag == "--"
+
+
+def test_resolve_terminal_emulator_none_when_nothing_found():
+    from devcontainer_context_menu.devcontainer import resolve_terminal_emulator
+
+    with patch(
+        "devcontainer_context_menu.devcontainer.shutil.which", return_value=None
+    ):
+        assert resolve_terminal_emulator() is None
+
+
+def test_build_terminal_spawn_argv_assembles_full_command(tmp_path):
+    from devcontainer_context_menu.devcontainer import build_terminal_spawn_argv
+
+    def which(name):
+        return "/usr/bin/xterm" if name == "xterm" else None
+
+    with patch(
+        "devcontainer_context_menu.devcontainer.shutil.which", side_effect=which
+    ):
+        argv = build_terminal_spawn_argv(tmp_path)
+
+    assert argv[0] == "/usr/bin/xterm"
+    assert argv[1] == "-e"
+    assert argv[2] == "sh"
+    assert argv[3] == "-c"
+    assert "devcontainer up" in argv[4]
+
+
+def test_build_terminal_spawn_argv_none_when_no_terminal(tmp_path):
+    from devcontainer_context_menu.devcontainer import build_terminal_spawn_argv
+
+    with patch(
+        "devcontainer_context_menu.devcontainer.shutil.which", return_value=None
+    ):
+        assert build_terminal_spawn_argv(tmp_path) is None
