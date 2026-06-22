@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -103,3 +104,38 @@ def resolve_devcontainer_cli() -> str:
 def has_devcontainer_cli() -> bool:
     """Non-raising predicate: True if the `devcontainer` CLI is on PATH."""
     return shutil.which("devcontainer") is not None
+
+
+# Prefer an interactive login bash; fall back to sh when bash is absent in the
+# image. Reused by both the inline launcher and the spawned-terminal command.
+SHELL_SELECTION = "command -v bash >/dev/null 2>&1 && exec bash -l || exec sh -l"
+
+_CLI_HINT = (
+    "devcontainer CLI not found or container failed to start. "
+    "Install '@devcontainers/cli' and check the config."
+)
+
+
+def build_terminal_shell_command(folder: Path) -> str:
+    """Single-line shell command for a *spawned* terminal: bring the container up,
+    exec a shell in it, and keep the window open if anything fails."""
+    quoted = shlex.quote(str(folder))
+    up = f"devcontainer up --workspace-folder {quoted}"
+    exec_ = (
+        f"devcontainer exec --workspace-folder {quoted} "
+        f"/bin/sh -c {shlex.quote(SHELL_SELECTION)}"
+    )
+    hint = shlex.quote(_CLI_HINT)
+    tail = f'{{ echo {hint}; printf "Press Enter to close..."; read _; }}'
+    return f"{up} && {exec_} || {tail}"
+
+
+def open_devcontainer_terminal(folder: Path) -> None:
+    """Inline path for the CLI: the user is already in a terminal, so run with
+    inherited stdio. Raises FileNotFoundError when the CLI is absent."""
+    cli = resolve_devcontainer_cli()
+    workspace = str(folder)
+    subprocess.run([cli, "up", "--workspace-folder", workspace], check=True)
+    subprocess.run(
+        [cli, "exec", "--workspace-folder", workspace, "/bin/sh", "-c", SHELL_SELECTION]
+    )

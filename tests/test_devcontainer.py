@@ -6,10 +6,12 @@ from unittest.mock import patch
 import pytest
 
 from devcontainer_context_menu.devcontainer import (
+    SHELL_SELECTION,
     build_folder_uri,
     get_container_workspace,
     has_devcontainer_config,
     open_devcontainer,
+    open_devcontainer_terminal,
     strip_jsonc_comments,
 )
 
@@ -206,3 +208,64 @@ def test_has_devcontainer_cli_false_when_absent():
         "devcontainer_context_menu.devcontainer.shutil.which", return_value=None
     ):
         assert has_devcontainer_cli() is False
+
+
+# ── build_terminal_shell_command ──────────────────────────────────────────────
+
+
+def test_build_terminal_shell_command_contains_up_exec_and_path(tmp_path):
+    from devcontainer_context_menu.devcontainer import build_terminal_shell_command
+
+    cmd = build_terminal_shell_command(tmp_path)
+    assert "devcontainer up --workspace-folder" in cmd
+    assert "devcontainer exec --workspace-folder" in cmd
+    assert str(tmp_path) in cmd
+
+
+def test_build_terminal_shell_command_has_bash_then_sh_selection(tmp_path):
+    from devcontainer_context_menu.devcontainer import build_terminal_shell_command
+
+    cmd = build_terminal_shell_command(tmp_path)
+    assert "command -v bash" in cmd
+    assert "exec bash -l" in cmd
+    assert "exec sh -l" in cmd
+
+
+def test_build_terminal_shell_command_keeps_window_open_on_failure(tmp_path):
+    from devcontainer_context_menu.devcontainer import build_terminal_shell_command
+
+    cmd = build_terminal_shell_command(tmp_path)
+    # The error tail keeps a spawned terminal up so the user can read the error.
+    assert "||" in cmd
+    assert "read" in cmd
+
+
+# ── open_devcontainer_terminal (inline) ───────────────────────────────────────
+
+
+def test_open_devcontainer_terminal_raises_if_no_cli(tmp_path):
+    with (
+        patch("devcontainer_context_menu.devcontainer.shutil.which", return_value=None),
+        pytest.raises(FileNotFoundError, match="devcontainer.*not found"),
+    ):
+        open_devcontainer_terminal(tmp_path)
+
+
+def test_open_devcontainer_terminal_runs_up_then_exec(tmp_path):
+    with (
+        patch(
+            "devcontainer_context_menu.devcontainer.shutil.which",
+            return_value="/usr/bin/devcontainer",
+        ),
+        patch("devcontainer_context_menu.devcontainer.subprocess.run") as mock_run,
+    ):
+        open_devcontainer_terminal(tmp_path)
+
+    assert mock_run.call_count == 2
+    up_args = mock_run.call_args_list[0][0][0]
+    exec_args = mock_run.call_args_list[1][0][0]
+    assert up_args[:2] == ["/usr/bin/devcontainer", "up"]
+    assert "--workspace-folder" in up_args
+    assert str(tmp_path) in up_args
+    assert exec_args[:2] == ["/usr/bin/devcontainer", "exec"]
+    assert exec_args[-3:] == ["/bin/sh", "-c", SHELL_SELECTION]
