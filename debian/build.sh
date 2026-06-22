@@ -41,6 +41,13 @@ exec python3 -m devcontainer_context_menu.cli "$@"
 WRAPPER
 chmod 0755 "$PKG/usr/bin/dcode"
 
+# dterm wrapper (opens a shell in the container)
+cat > "$PKG/usr/bin/dterm" << 'WRAPPER'
+#!/bin/sh
+exec python3 -c "from devcontainer_context_menu.cli import terminal_app; terminal_app()" "$@"
+WRAPPER
+chmod 0755 "$PKG/usr/bin/dterm"
+
 # Nautilus extension
 cp "$ROOT/nautilus/code_devcontainer_nautilus.py" \
    "$PKG/usr/share/nautilus-python/extensions/"

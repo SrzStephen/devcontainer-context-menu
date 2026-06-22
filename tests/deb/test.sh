@@ -4,6 +4,8 @@ set -euo pipefail
 # 1. CLI is on PATH and exits 0
 command -v dcode
 dcode --help
+command -v dterm
+dterm --help
 
 # 2. Extension file was installed to the expected location
 test -f /usr/share/nautilus-python/extensions/code_devcontainer_nautilus.py
