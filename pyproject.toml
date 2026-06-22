@@ -36,6 +36,7 @@ Issues = "https://github.com/SrzStephen/devcontainer-context-menu/issues"
 
 [project.scripts]
 code-devcontainer = "devcontainer_context_menu.cli:app"
+code-devcontainer-terminal = "devcontainer_context_menu.cli:terminal_app"
 
 [dependency-groups]
 dev = [
