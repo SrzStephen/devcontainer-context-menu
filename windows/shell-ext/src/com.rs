@@ -16,6 +16,13 @@ pub const CLSID_OPEN_DEVCONTAINER: GUID = GUID::from_u128(0x7b9e4c2a_1f3d_4e5a_8
 
 const MENU_TITLE: PCWSTR = w!("Open in Devcontainer");
 
+/// Fixed CLSID for the terminal command. Distinct from CLSID_OPEN_DEVCONTAINER.
+/// See plan pre-flight (B48BDE79-E341-414C-A061-FF88C4DE5896).
+pub const CLSID_OPEN_DEVCONTAINER_TERMINAL: GUID =
+    GUID::from_u128(0xb48bde79_e341_414c_a061_ff88c4de5896);
+
+const MENU_TITLE_TERMINAL: PCWSTR = w!("Open in Devcontainer Terminal");
+
 /// The `IExplorerCommand` implementation.
 #[implement(IExplorerCommand)]
 pub struct OpenDevcontainerCommand;
@@ -50,6 +57,63 @@ impl IExplorerCommand_Impl for OpenDevcontainerCommand_Impl {
             if let Err(message) = devcontainer::open_in_devcontainer(&path) {
                 show_error(&message);
             }
+        }
+        Ok(())
+    }
+
+    fn GetFlags(&self) -> Result<u32> {
+        Ok(ECF_DEFAULT.0 as u32)
+    }
+
+    fn EnumSubCommands(&self) -> Result<IEnumExplorerCommand> {
+        Err(E_NOTIMPL.into())
+    }
+}
+
+/// The terminal command: visible only when a config is present AND the
+/// `devcontainer` CLI is on PATH; opens a shell in the container.
+#[implement(IExplorerCommand)]
+pub struct OpenDevcontainerTerminalCommand;
+
+impl IExplorerCommand_Impl for OpenDevcontainerTerminalCommand_Impl {
+    fn GetTitle(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
+        Ok(copy_to_pwstr(MENU_TITLE_TERMINAL))
+    }
+
+    fn GetIcon(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
+        Err(E_NOTIMPL.into())
+    }
+
+    fn GetToolTip(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
+        Err(E_NOTIMPL.into())
+    }
+
+    fn GetCanonicalName(&self) -> Result<GUID> {
+        Ok(CLSID_OPEN_DEVCONTAINER_TERMINAL)
+    }
+
+    fn GetState(&self, items: Option<&IShellItemArray>, _slow: BOOL) -> Result<u32> {
+        // Cheapest-first: has_config (per-folder stats) before the CLI probe.
+        // Rust && laziness means an ordinary folder never touches PATH.
+        let enabled = match clicked_folder(items) {
+            Some(path) => devcontainer::terminal_state(
+                devcontainer::has_config(&path),
+                devcontainer::devcontainer_cli_available,
+            ),
+            None => false,
+        };
+        if enabled {
+            Ok(ECS_ENABLED.0 as u32)
+        } else {
+            Ok(ECS_HIDDEN.0 as u32)
+        }
+    }
+
+    fn Invoke(&self, items: Option<&IShellItemArray>, _ctx: Option<&IBindCtx>) -> Result<()> {
+        // No error dialog for the terminal command: the spawned terminal's
+        // error-tail keeps the window open to show failures.
+        if let Some(path) = clicked_folder(items) {
+            let _ = devcontainer::open_in_devcontainer_terminal(&path);
         }
         Ok(())
     }
