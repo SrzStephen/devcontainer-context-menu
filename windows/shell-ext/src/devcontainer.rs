@@ -166,6 +166,48 @@ pub fn build_terminal_shell_command(folder: &Path) -> String {
     format!("{up} && {exec_} || {tail}")
 }
 
+/// Pure gate for the terminal command's visibility: enabled only when a config
+/// is present AND the CLI is available. `cli_available` is a lazy closure so the
+/// PATH probe is skipped (short-circuited) for non-devcontainer folders.
+pub fn terminal_state(has_config: bool, cli_available: impl Fn() -> bool) -> bool {
+    has_config && cli_available()
+}
+
+/// Cached presence check for the `devcontainer` CLI. The first call runs the
+/// real PATH lookup; the result is memoized for the life of the process (the
+/// DLL stays loaded while explorer.exe runs), so subsequent right-clicks are
+/// free. Installing the CLI mid-session requires an Explorer restart to appear.
+#[cfg(windows)]
+pub fn devcontainer_cli_available() -> bool {
+    use std::sync::OnceLock;
+    static CACHE: OnceLock<bool> = OnceLock::new();
+    *CACHE.get_or_init(|| resolve_devcontainer_command(|name| which_on_path(name)).is_some())
+}
+
+/// Spawn the default shell inside the container via Windows Terminal. Launch
+/// `wt.exe` (no profile arg -> the configured default shell) running the shell
+/// command; fall back to `cmd.exe` when `wt.exe` is absent. CLI presence is
+/// already enforced by `GetState`, so this does not re-check it.
+#[cfg(windows)]
+pub fn open_in_devcontainer_terminal(folder: &Path) -> Result<(), String> {
+    use std::process::Command;
+
+    let shell_cmd = build_terminal_shell_command(folder);
+    if which_on_path("wt").is_some() {
+        Command::new("wt.exe")
+            .args(["sh", "-c", &shell_cmd])
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to launch Windows Terminal: {e}"))
+    } else {
+        Command::new("cmd.exe")
+            .args(["/c", "sh", "-c", &shell_cmd])
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to launch cmd.exe: {e}"))
+    }
+}
+
 /// Launch `code --folder-uri <uri>` for the given folder. Windows-only spawn.
 /// Returns `Err` with a human-readable message if VS Code can't be found or
 /// the process can't start; callers surface that via a message box.
@@ -478,6 +520,29 @@ mod tests {
         assert!(cmd.contains("command -v bash"));
         assert!(cmd.contains("exec bash -l"));
         assert!(cmd.contains("exec sh -l"));
+    }
+
+    #[test]
+    fn terminal_state_true_when_config_and_cli() {
+        assert!(terminal_state(true, || true));
+    }
+
+    #[test]
+    fn terminal_state_false_when_no_config_and_skips_cli_check() {
+        use std::cell::Cell;
+        let called = Cell::new(false);
+        let result = terminal_state(false, || {
+            called.set(true);
+            true
+        });
+        assert!(!result);
+        // Short-circuit: the CLI closure must NOT run when has_config is false.
+        assert!(!called.get());
+    }
+
+    #[test]
+    fn terminal_state_false_when_cli_missing() {
+        assert!(!terminal_state(true, || false));
     }
 
     /// Minimal throwaway temp dir helper (avoids a dev-dependency).
