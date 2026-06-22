@@ -41,7 +41,9 @@ exec python3 -m devcontainer_context_menu.cli "$@"
 WRAPPER
 chmod 0755 "$PKG/usr/bin/dcode"
 
-# dterm wrapper (opens a shell in the container)
+# dterm wrapper (opens a shell in the container). Uses `python3 -c` (not `-m`)
+# because the module's __main__ runs the GUI app(); the terminal command is the
+# separate terminal_app, which must be imported and called directly.
 cat > "$PKG/usr/bin/dterm" << 'WRAPPER'
 #!/bin/sh
 exec python3 -c "from devcontainer_context_menu.cli import terminal_app; terminal_app()" "$@"

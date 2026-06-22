@@ -142,8 +142,11 @@ pub fn resolve_devcontainer_command(which: impl Fn(&str) -> Option<String>) -> O
 /// `SHELL_SELECTION`. Reused by `build_terminal_shell_command`.
 pub const SHELL_SELECTION: &str = "command -v bash >/dev/null 2>&1 && exec bash -l || exec sh -l";
 
-/// Wrap a string in POSIX single quotes (mirrors Python `shlex.quote` for the
-/// quoting style this command needs): close-quote, escaped quote, reopen.
+/// Wrap a string in POSIX single quotes (same intent as Python `shlex.quote`):
+/// close-quote, escaped quote, reopen. Note: for strings containing a single
+/// quote this produces a different *byte sequence* than `shlex.quote`
+/// (`'\''` vs `'"'"'`) — both are POSIX-equivalent, so the two surfaces behave
+/// identically; only the literal command text differs.
 fn sh_single_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
@@ -188,6 +191,11 @@ pub fn devcontainer_cli_available() -> bool {
 /// `wt.exe` (no profile arg -> the configured default shell) running the shell
 /// command; fall back to `cmd.exe` when `wt.exe` is absent. CLI presence is
 /// already enforced by `GetState`, so this does not re-check it.
+///
+/// Assumes `sh` is on PATH (in both the wt.exe and cmd.exe branches it is the
+/// interpreter for the `&&`/`||` shell command). Git for Windows or WSL — which
+/// any devcontainer user has — provides it; if `sh` is genuinely absent the
+/// window opens and closes with no diagnostic, an accepted edge case.
 #[cfg(windows)]
 pub fn open_in_devcontainer_terminal(folder: &Path) -> Result<(), String> {
     use std::process::Command;

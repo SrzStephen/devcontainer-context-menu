@@ -1,6 +1,7 @@
 """Tests for core devcontainer module."""
 
 import json
+import subprocess
 from unittest.mock import patch
 
 import pytest
@@ -269,6 +270,25 @@ def test_open_devcontainer_terminal_runs_up_then_exec(tmp_path):
     assert str(tmp_path) in up_args
     assert exec_args[:2] == ["/usr/bin/devcontainer", "exec"]
     assert exec_args[-3:] == ["/bin/sh", "-c", SHELL_SELECTION]
+
+
+def test_open_devcontainer_terminal_up_failure_propagates(tmp_path):
+    # A failed `devcontainer up` (check=True) must raise and skip the exec.
+    with (
+        patch(
+            "devcontainer_context_menu.devcontainer.shutil.which",
+            return_value="/usr/bin/devcontainer",
+        ),
+        patch(
+            "devcontainer_context_menu.devcontainer.subprocess.run",
+            side_effect=subprocess.CalledProcessError(1, "devcontainer up"),
+        ) as mock_run,
+        pytest.raises(subprocess.CalledProcessError),
+    ):
+        open_devcontainer_terminal(tmp_path)
+
+    # Only the `up` call ran; the exec was never reached.
+    assert mock_run.call_count == 1
 
 
 # ── terminal-emulator resolution ──────────────────────────────────────────────
