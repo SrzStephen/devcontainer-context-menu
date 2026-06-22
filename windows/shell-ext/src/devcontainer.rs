@@ -131,6 +131,41 @@ pub fn resolve_code_command(
     None
 }
 
+/// Resolve the `devcontainer` CLI. `which` looks it up on PATH. Injected for
+/// testability; returns None when the CLI is absent (no fallback path —
+/// unlike `code`, the CLI has no standard install location).
+pub fn resolve_devcontainer_command(which: impl Fn(&str) -> Option<String>) -> Option<String> {
+    which("devcontainer")
+}
+
+/// Prefer an interactive login bash; fall back to sh. Mirrors the Python
+/// `SHELL_SELECTION`. Reused by `build_terminal_shell_command`.
+pub const SHELL_SELECTION: &str = "command -v bash >/dev/null 2>&1 && exec bash -l || exec sh -l";
+
+/// Wrap a string in POSIX single quotes (mirrors Python `shlex.quote` for the
+/// quoting style this command needs): close-quote, escaped quote, reopen.
+fn sh_single_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// Single-line shell command for a spawned terminal: bring the container up,
+/// exec a shell, and keep the window open on failure. Mirrors the Python
+/// `build_terminal_shell_command`.
+pub fn build_terminal_shell_command(folder: &Path) -> String {
+    let quoted = sh_single_quote(&folder.to_string_lossy());
+    let up = format!("devcontainer up --workspace-folder {quoted}");
+    let exec_ = format!(
+        "devcontainer exec --workspace-folder {quoted} /bin/sh -c {}",
+        sh_single_quote(SHELL_SELECTION)
+    );
+    let hint = sh_single_quote(
+        "devcontainer CLI not found or container failed to start. \
+         Install '@devcontainers/cli' and check the config.",
+    );
+    let tail = format!("{{ echo {hint}; printf \"Press Enter to close...\"; read _; }}");
+    format!("{up} && {exec_} || {tail}")
+}
+
 /// Launch `code --folder-uri <uri>` for the given folder. Windows-only spawn.
 /// Returns `Err` with a human-readable message if VS Code can't be found or
 /// the process can't start; callers surface that via a message box.
@@ -419,6 +454,30 @@ mod tests {
         let dirs = vec![PathBuf::from("/fake/bin")];
         let found = which_in_dirs(&dirs, "devcontainer", |_| false);
         assert_eq!(found, None);
+    }
+
+    #[test]
+    fn resolve_devcontainer_prefers_path_hit() {
+        let resolved =
+            resolve_devcontainer_command(|_| Some("C:\\path\\devcontainer.cmd".into()));
+        assert_eq!(resolved.as_deref(), Some("C:\\path\\devcontainer.cmd"));
+    }
+
+    #[test]
+    fn resolve_devcontainer_none_when_missing() {
+        let resolved = resolve_devcontainer_command(|_| None);
+        assert_eq!(resolved, None);
+    }
+
+    #[test]
+    fn build_terminal_shell_command_has_up_exec_and_selection() {
+        let dir = tempdir();
+        let cmd = build_terminal_shell_command(dir.path());
+        assert!(cmd.contains("devcontainer up --workspace-folder"));
+        assert!(cmd.contains("devcontainer exec --workspace-folder"));
+        assert!(cmd.contains("command -v bash"));
+        assert!(cmd.contains("exec bash -l"));
+        assert!(cmd.contains("exec sh -l"));
     }
 
     /// Minimal throwaway temp dir helper (avoids a dev-dependency).
