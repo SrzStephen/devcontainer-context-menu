@@ -47,6 +47,9 @@ to prevent.
   executable via `shutil.which("devcontainer")`, raising `FileNotFoundError` with a
   clear install hint when it is absent (mirrors the existing `open_devcontainer`
   handling of a missing `code`).
+- `has_devcontainer_cli() -> bool` — non-raising predicate
+  (`shutil.which("devcontainer") is not None`) used by the Nautilus visibility check
+  so the menu item can be hidden when the CLI is unavailable.
 - `build_terminal_shell_command(folder: Path) -> str` — returns the single-line
   shell command used when a terminal emulator is spawned. It chains
   `devcontainer up && devcontainer exec … <shell>` and appends a
@@ -67,7 +70,20 @@ Mirrors of the above:
 
 - `resolve_devcontainer_command(which, exists)` — injected-lookup resolver in the
   style of the existing `resolve_code_command`, so it is unit-testable without a
-  real PATH.
+  real PATH. Returns `None` when the CLI is absent, which the `GetState` visibility
+  check uses to hide the terminal command.
+- `devcontainer_cli_available() -> bool` — a **cached** presence check for the hot
+  `GetState` path. The first call runs the real PATH lookup; the result is stored in
+  a `OnceLock<bool>` (process-global) so every subsequent right-click is free.
+  Whether `devcontainer` is on `PATH` does not vary per folder and rarely changes
+  while `explorer.exe` keeps the DLL loaded, so a once-cache is acceptable; the cost
+  is that installing the CLI mid-session requires an Explorer restart before the
+  item appears. (A short-TTL re-probe is a documented future option if that becomes
+  a problem — out of scope here.)
+- `which_on_path` is updated to probe `.cmd`/`.exe` **before** the bare name (and
+  `.bat`), since `@devcontainers/cli` installs as `devcontainer.cmd` on Windows;
+  this saves a stat per `PATH` directory on the success path. `resolve_code_command`
+  shares the helper and benefits from the same ordering.
 - `build_terminal_shell_command(folder) -> String` — the same `up && exec …` shell
   string the Linux side builds.
 - A Windows-only spawn that launches the terminal (see Windows surface).
@@ -101,11 +117,13 @@ resolve and check the folder identically.
 ## Nautilus surface (Linux)
 
 Add a second menu item, **"Open in Devcontainer Terminal"**, to both
-`get_file_items` and `get_background_items`, shown under the same
-`has_devcontainer_config` check that gates the existing item. Both items appear
-together when the folder qualifies.
+`get_file_items` and `get_background_items`. Unlike the existing item (gated on
+`has_devcontainer_config` alone), this item is shown only when **both**
+`has_devcontainer_config` **and** `has_devcontainer_cli()` are true. When the
+folder has a config but the `devcontainer` CLI is not on `PATH`, the terminal item
+is omitted while the existing **Open in Devcontainer** item still appears.
 
-Its activation handler:
+Its activation handler (reached only when the CLI is known to be present):
 
 1. Resolves a terminal emulator: try `x-terminal-emulator` first (Debian's
    configured default), then a probe list in order: `gnome-terminal`, `konsole`,
@@ -114,8 +132,6 @@ Its activation handler:
    `term <exec-flag> sh -c '<build_terminal_shell_command>'`, where the exec flag is
    `--` for `gnome-terminal` and `-e` for the others (including
    `x-terminal-emulator`).
-3. The spawned shell command itself checks for the `devcontainer` CLI and prints an
-   install hint if it is missing, so no GUI error dialog is required on Linux.
 
 If no terminal emulator can be found at all, the handler does nothing (there is no
 console to report to); this is an accepted edge case for a desktop with no terminal
@@ -124,34 +140,52 @@ installed.
 ## Windows surface (Explorer)
 
 - Add a second `IExplorerCommand` implementation, `OpenDevcontainerTerminalCommand`,
-  with its own **new CLSID** (distinct from `CLSID_OPEN_DEVCONTAINER`), title
-  "Open in Devcontainer Terminal", and the same `GetState` visibility logic
-  (`ECS_ENABLED` when `has_config`, else `ECS_HIDDEN`).
+  with its own **new CLSID** (distinct from `CLSID_OPEN_DEVCONTAINER`) and title
+  "Open in Devcontainer Terminal". Its `GetState` returns `ECS_ENABLED` only when
+  **both** `has_config` **and** the `devcontainer` CLI is available; otherwise
+  `ECS_HIDDEN`. So a missing CLI hides the item entirely, the same as on Nautilus —
+  there is no pre-check `MessageBox` and no error dialog for the terminal command.
+- **Latency:** `GetState` runs on every right-click, so the two checks are ordered
+  cheapest-first and short-circuit: evaluate `has_config` (1–2 stats, per-folder)
+  first, and only then `devcontainer_cli_available()`. Rust `&&` laziness means an
+  ordinary (non-devcontainer) folder never touches `PATH`. When config *is* present,
+  the CLI check is served from the `OnceLock` cache after its first call, so the
+  unbounded `PATH` walk happens at most once per Explorer session rather than per
+  right-click. The gate decision is a small pure helper —
+  `terminal_state(has_config: bool, cli_available: impl Fn() -> bool) -> bool` —
+  that takes the CLI check as a lazy closure, so the short-circuit (closure not
+  called when `has_config` is false) is unit-testable without a real `PATH`.
+  `GetState` calls it with the real cached probe:
+
+  ```rust
+  let enabled = devcontainer::terminal_state(
+      devcontainer::has_config(&path),
+      devcontainer::devcontainer_cli_available,
+  );
+  ```
 - Refactor the COM glue (`lib.rs`) so the class factory and `DllGetClassObject`
   dispatch on the requested CLSID and return the matching command. Today both are
   hardcoded to the single open command; they must recognize both CLSIDs.
-- `Invoke` **pre-checks for the `devcontainer` CLI**. If it is not found, it shows
-  the existing `MessageBox` error and **returns without spawning a terminal** — no
-  terminal window is opened in that case (this matches the existing "VS Code not
-  found" dialog behavior, and is the explicit choice for Windows). If the CLI is
-  present, it spawns Windows Terminal (`wt.exe`) when available, otherwise
-  `cmd.exe`, running the shell command.
+- `Invoke` spawns the **default shell via Windows Terminal**: launch `wt.exe` (with
+  no profile argument, so it uses the configured default profile/shell) running the
+  shell command. If `wt.exe` is not present, fall back to `cmd.exe`. Because the CLI
+  presence is already enforced in `GetState`, `Invoke` does not re-check it.
 - `installer.iss` gains: the new CLSID registration (`InprocServer32` pointing at
   the same DLL, `ThreadingModel = Apartment`) and `Directory\shell` +
   `Directory\Background\shell` `ExplorerCommandHandler` entries for the terminal
   command, all with `uninsdeletekey`.
 
-The Linux-vs-Windows difference in missing-CLI handling is deliberate: Linux lets
-the spawned terminal print the hint (no dialog primitive in the menu handler),
-while Windows pre-checks and shows a `MessageBox` without spawning.
+Missing-CLI handling is now uniform across desktops: both Nautilus and Windows hide
+the terminal item when the `devcontainer` CLI is not on `PATH`, so neither surface
+shows a runtime "CLI not found" message for this command.
 
 ## Error handling summary
 
 | Condition | CLI | Nautilus | Windows |
 |---|---|---|---|
-| `devcontainer` CLI missing | raise → message on stderr, exit non-zero | spawned terminal prints install hint | `MessageBox`, no terminal spawned |
+| `devcontainer` CLI missing | raise → message on stderr, exit non-zero | menu item hidden (gated on CLI presence) | menu item hidden (`GetState` → `ECS_HIDDEN`) |
 | Container fails to start | inherited stdio shows error | terminal stays open (error-tail keeps it up) | terminal stays open (error-tail keeps it up) |
-| No terminal emulator found | n/a (already in a terminal) | handler is a no-op | falls back `wt.exe` → `cmd.exe` |
+| No terminal emulator found | n/a (already in a terminal) | handler is a no-op | `wt.exe` default shell, falls back to `cmd.exe` |
 
 ## Testing
 
@@ -162,12 +196,22 @@ while Windows pre-checks and shows a `MessageBox` without spawning.
   - `build_terminal_shell_command` contains the `up`, `exec`, workspace-folder
     path, and the bash→sh selection.
   - `resolve_devcontainer_cli` raises with a helpful message when `which` returns
-    `None` (mocked).
+    `None` (mocked); `has_devcontainer_cli()` returns `True`/`False` matching
+    `which`.
+  - Nautilus visibility: the terminal item appears only when both
+    `has_devcontainer_config` and `has_devcontainer_cli()` are true, and is omitted
+    when the CLI is missing even though the config exists.
   - Terminal-emulator resolution: mock `shutil.which` to assert the
     `x-terminal-emulator`-first ordering and the per-terminal exec flag.
 - **Rust**
   - `resolve_devcontainer_command` prefers a PATH hit and returns `None` when
     missing (injected lookups, mirroring `resolve_code_command` tests).
+  - `which_on_path` resolves a `devcontainer.cmd` (asserting the `.cmd`/`.exe`-first
+    probe order) and returns `None` when no extension matches.
+  - `terminal_state` returns `true` only when `has_config` is true and the CLI
+    closure returns true, and does **not** call the closure when `has_config` is
+    false (the short-circuit — verified with a closure that records/panics if
+    called).
   - `build_terminal_shell_command` produces the expected `up && exec …` string.
 
 ## Documentation
