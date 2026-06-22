@@ -86,3 +86,20 @@ def open_devcontainer(folder: Path) -> None:
         )
     uri = build_folder_uri(folder)
     subprocess.Popen([code, "--folder-uri", uri])
+
+
+def resolve_devcontainer_cli() -> str:
+    """Path to the `devcontainer` executable, or raise with an install hint."""
+    cli = shutil.which("devcontainer")
+    if cli is None:
+        raise FileNotFoundError(
+            "'devcontainer' CLI not found in PATH. "
+            "Install it with 'npm install -g @devcontainers/cli' "
+            "and ensure 'devcontainer' is in your PATH."
+        )
+    return cli
+
+
+def has_devcontainer_cli() -> bool:
+    """Non-raising predicate: True if the `devcontainer` CLI is on PATH."""
+    return shutil.which("devcontainer") is not None

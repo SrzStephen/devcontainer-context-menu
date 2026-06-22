@@ -164,3 +164,45 @@ def test_open_devcontainer_calls_popen(tmp_path):
     assert args[0] == "/usr/bin/code"
     assert args[1] == "--folder-uri"
     assert args[2].startswith("vscode-remote://dev-container+")
+
+
+# ── devcontainer CLI resolution ───────────────────────────────────────────────
+
+
+def test_resolve_devcontainer_cli_returns_path():
+    with patch(
+        "devcontainer_context_menu.devcontainer.shutil.which",
+        return_value="/usr/bin/devcontainer",
+    ):
+        from devcontainer_context_menu.devcontainer import resolve_devcontainer_cli
+
+        assert resolve_devcontainer_cli() == "/usr/bin/devcontainer"
+
+
+def test_resolve_devcontainer_cli_raises_when_missing():
+    from devcontainer_context_menu.devcontainer import resolve_devcontainer_cli
+
+    with (
+        patch("devcontainer_context_menu.devcontainer.shutil.which", return_value=None),
+        pytest.raises(FileNotFoundError, match="devcontainer.*not found"),
+    ):
+        resolve_devcontainer_cli()
+
+
+def test_has_devcontainer_cli_true_when_present():
+    from devcontainer_context_menu.devcontainer import has_devcontainer_cli
+
+    with patch(
+        "devcontainer_context_menu.devcontainer.shutil.which",
+        return_value="/usr/bin/devcontainer",
+    ):
+        assert has_devcontainer_cli() is True
+
+
+def test_has_devcontainer_cli_false_when_absent():
+    from devcontainer_context_menu.devcontainer import has_devcontainer_cli
+
+    with patch(
+        "devcontainer_context_menu.devcontainer.shutil.which", return_value=None
+    ):
+        assert has_devcontainer_cli() is False
