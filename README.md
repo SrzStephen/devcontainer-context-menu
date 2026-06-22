@@ -52,9 +52,18 @@ A minimal `devcontainer.json`:
 ## CLI
 
 ```sh
-dcode              # opens the current directory
-dcode ~/my-project # opens the specified directory
+dcode              # open the current directory in the VS Code devcontainer GUI
+dcode ~/my-project # open the specified directory in the GUI
+
+dterm              # open a shell inside the current directory's devcontainer
+dterm ~/my-project # open a shell inside the specified directory's devcontainer
 ```
+
+`dterm` (the `code-devcontainer-terminal` entrypoint) requires the
+[`devcontainer` CLI](https://github.com/devcontainers/cli) on your `PATH`
+(`npm install -g @devcontainers/cli`). It runs `devcontainer up` to start the
+container if needed, then opens a login shell (`bash` when available, otherwise
+`sh`) inside it.
 
 ## Linux — Nautilus context menu
 
@@ -74,6 +83,11 @@ Right-click any folder (or the background of an open folder) that contains a
 devcontainer config and choose **Open in Devcontainer**. The entry only appears
 for folders that have a config.
 
+When the `devcontainer` CLI (`@devcontainers/cli`) is also on your `PATH`, a
+second entry, **Open in Devcontainer Terminal**, appears alongside it and opens
+a shell inside the running container. If the CLI is not installed, only **Open
+in Devcontainer** is shown.
+
 ## Windows — Explorer context menu
 
 Download `code-devcontainer-setup.exe` from the [latest GitHub release](../../releases/latest)
@@ -83,6 +97,11 @@ Right-click any folder (or the background of an open folder) that contains a
 devcontainer config and choose **Open in Devcontainer**. The entry only appears
 for folders that have a config. Uninstall from **Settings → Apps** ("Open in
 Devcontainer").
+
+When the `devcontainer` CLI (`@devcontainers/cli`) is on your `PATH`, a second
+entry, **Open in Devcontainer Terminal**, appears and opens a shell inside the
+running container using Windows Terminal (falling back to `cmd.exe`). If the CLI
+is not installed, the terminal entry is hidden.
 
 ## Development
 
