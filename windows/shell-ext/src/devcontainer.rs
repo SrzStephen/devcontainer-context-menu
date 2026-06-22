@@ -151,20 +151,32 @@ pub fn open_in_devcontainer(folder: &Path) -> Result<(), String> {
         .map_err(|e| format!("Failed to launch VS Code: {e}"))
 }
 
-/// Minimal PATH lookup for `code`/`code.cmd`/`code.exe` on Windows.
-#[cfg(windows)]
-fn which_on_path(name: &str) -> Option<String> {
-    let path = std::env::var_os("PATH")?;
-    let exts = ["", ".cmd", ".exe", ".bat"];
-    for dir in std::env::split_paths(&path) {
-        for ext in exts {
+/// Executable extensions probed on PATH, in order. `.cmd`/`.exe` come first
+/// because `@devcontainers/cli` installs as `devcontainer.cmd` and VS Code as
+/// `code.cmd` — this saves a stat per PATH dir on the common success path.
+const PATH_EXTS: [&str; 4] = [".cmd", ".exe", "", ".bat"];
+
+/// Pure PATH search: first `dir/name+ext` (in PATH_EXTS order) for which
+/// `is_file` is true. Injected `is_file` keeps it testable without a real FS.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn which_in_dirs(dirs: &[PathBuf], name: &str, is_file: impl Fn(&Path) -> bool) -> Option<String> {
+    for dir in dirs {
+        for ext in PATH_EXTS {
             let candidate = dir.join(format!("{name}{ext}"));
-            if candidate.is_file() {
+            if is_file(&candidate) {
                 return Some(candidate.to_string_lossy().to_string());
             }
         }
     }
     None
+}
+
+/// Minimal PATH lookup for `code`/`devcontainer` and their Windows extensions.
+#[cfg(windows)]
+fn which_on_path(name: &str) -> Option<String> {
+    let path = std::env::var_os("PATH")?;
+    let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    which_in_dirs(&dirs, name, |p| p.is_file())
 }
 
 #[cfg(test)]
@@ -380,6 +392,33 @@ mod tests {
     fn resolve_code_none_when_missing() {
         let resolved = resolve_code_command(|_| None, |_| false);
         assert_eq!(resolved, None);
+    }
+
+    #[test]
+    fn which_in_dirs_prefers_cmd_over_exe() {
+        // Both .cmd and .exe "exist"; .cmd must win (probe order).
+        let dirs = vec![PathBuf::from("/fake/bin")];
+        let found = which_in_dirs(&dirs, "devcontainer", |p| {
+            let s = p.to_string_lossy();
+            s.ends_with("devcontainer.cmd") || s.ends_with("devcontainer.exe")
+        });
+        assert!(found.unwrap().ends_with("devcontainer.cmd"));
+    }
+
+    #[test]
+    fn which_in_dirs_resolves_cmd_only() {
+        let dirs = vec![PathBuf::from("/fake/bin")];
+        let found = which_in_dirs(&dirs, "devcontainer", |p| {
+            p.to_string_lossy().ends_with("devcontainer.cmd")
+        });
+        assert!(found.unwrap().ends_with("devcontainer.cmd"));
+    }
+
+    #[test]
+    fn which_in_dirs_none_when_no_match() {
+        let dirs = vec![PathBuf::from("/fake/bin")];
+        let found = which_in_dirs(&dirs, "devcontainer", |_| false);
+        assert_eq!(found, None);
     }
 
     /// Minimal throwaway temp dir helper (avoids a dev-dependency).
