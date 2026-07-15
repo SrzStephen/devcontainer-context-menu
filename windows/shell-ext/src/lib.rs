@@ -15,8 +15,7 @@ mod dll {
     use windows::Win32::System::Com::*;
 
     use crate::com::{
-        OpenDevcontainerCommand, OpenDevcontainerTerminalCommand, CLSID_OPEN_DEVCONTAINER,
-        CLSID_OPEN_DEVCONTAINER_TERMINAL,
+        DevcontainerCommand, CLSID_OPEN_DEVCONTAINER, CLSID_OPEN_DEVCONTAINER_TERMINAL,
     };
 
     /// Outstanding object count; `DllCanUnloadNow` consults it.
@@ -38,9 +37,9 @@ mod dll {
                 return Err(CLASS_E_NOAGGREGATION.into());
             }
             let command: IExplorerCommand = if self.clsid == CLSID_OPEN_DEVCONTAINER_TERMINAL {
-                OpenDevcontainerTerminalCommand.into()
+                DevcontainerCommand::terminal().into()
             } else {
-                OpenDevcontainerCommand.into()
+                DevcontainerCommand::open().into()
             };
             unsafe { command.query(iid, object).ok() }
         }

@@ -77,6 +77,18 @@ jobs:
             amake/innosetup \
             installer.iss /DAppVersion=${{ steps.version.outputs.version }}
 
+      - name: Build Intune package (.intunewin)
+        run: |
+          # The official Content Prep Tool is a .NET Framework exe; the image
+          # runs it under Wine so no Windows runner is required.
+          docker build -t intunewin-build -f docker/intunewin-build.Dockerfile docker
+          mkdir -p windows/intune
+          docker run --rm \
+            -v "${{ github.workspace }}/windows/build:/in" \
+            -v "${{ github.workspace }}/windows/intune:/out" \
+            intunewin-build \
+            /in/code-devcontainer-setup.exe /out
+
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
@@ -87,6 +99,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "v${{ steps.version.outputs.version }}" \
-            dist/* debian/build/*.deb windows/build/*.exe \
+            dist/* debian/build/*.deb windows/build/*.exe windows/intune/*.intunewin \
             --title "v${{ steps.version.outputs.version }}" \
             --generate-notes

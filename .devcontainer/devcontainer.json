@@ -14,7 +14,8 @@
         "github.vscode-github-actions",
         "GitHub.vscode-pull-request-github",
         "nefrob.vscode-just-syntax",
-        "astral-sh.ty"
+        "astral-sh.ty",
+        "rust-lang.rust-analyzer"
       ],
       "settings": {
         "github.copilot.enable": {
@@ -58,7 +59,10 @@
     },
     "ghcr.io/stu-bell/devcontainer-features/claude-code:0": {},
     "ghcr.io/pirpedro/features/just:1": {},
-    "ghcr.io/devcontainers/features/powershell:1": {}
+    "ghcr.io/devcontainers/features/powershell:1": {},
+    "ghcr.io/devcontainers/features/rust:1": {
+      "profile": "default"
+    }
   },
   "forwardPorts": [37345],
   "portsAttributes": {

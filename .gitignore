@@ -450,3 +450,5 @@ vite.config.ts.timestamp-*
 debian/build/
 debian/pkg/
 windows/build/
+# Legacy deb staging area (superseded by debian/pkg/); never commit it
+/pkg/

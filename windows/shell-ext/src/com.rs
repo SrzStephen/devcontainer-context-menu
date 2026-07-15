@@ -1,7 +1,7 @@
 //! Windows COM plumbing: an `IExplorerCommand` whose visibility depends on
 //! whether the clicked folder has a devcontainer config.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -23,14 +23,50 @@ pub const CLSID_OPEN_DEVCONTAINER_TERMINAL: GUID =
 
 const MENU_TITLE_TERMINAL: PCWSTR = w!("Open in Devcontainer Terminal");
 
-/// The `IExplorerCommand` implementation.
+/// A single `IExplorerCommand` whose behaviour is parameterised by function
+/// pointers. Both the "Open in Devcontainer" and "…Terminal" commands are
+/// instances of this one struct (see [`DevcontainerCommand::open`] and
+/// [`DevcontainerCommand::terminal`]); only the title, CLSID, visibility
+/// predicate, and invoke action differ, so the COM plumbing lives in one place.
 #[implement(IExplorerCommand)]
-pub struct OpenDevcontainerCommand;
+pub struct DevcontainerCommand {
+    title: PCWSTR,
+    clsid: GUID,
+    /// Visibility predicate for `GetState`, given the clicked folder.
+    state: fn(&Path) -> bool,
+    /// Action for `Invoke`, given the clicked folder (surfaces its own errors).
+    invoke: fn(&Path),
+}
 
-impl IExplorerCommand_Impl for OpenDevcontainerCommand_Impl {
+impl DevcontainerCommand {
+    /// The "Open in Devcontainer" command: visible whenever the folder has a
+    /// devcontainer config; launches VS Code (error dialog on failure).
+    pub fn open() -> Self {
+        Self {
+            title: MENU_TITLE,
+            clsid: CLSID_OPEN_DEVCONTAINER,
+            state: devcontainer::has_config,
+            invoke: invoke_open,
+        }
+    }
+
+    /// The "Open in Devcontainer Terminal" command: visible only when a config
+    /// is present AND the `devcontainer` CLI is on PATH; opens a shell in the
+    /// container (no error dialog — the spawned terminal shows failures itself).
+    pub fn terminal() -> Self {
+        Self {
+            title: MENU_TITLE_TERMINAL,
+            clsid: CLSID_OPEN_DEVCONTAINER_TERMINAL,
+            state: terminal_visible,
+            invoke: invoke_terminal,
+        }
+    }
+}
+
+impl IExplorerCommand_Impl for DevcontainerCommand_Impl {
     fn GetTitle(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
         // Return a heap copy; Explorer frees it with CoTaskMemFree.
-        Ok(copy_to_pwstr(MENU_TITLE))
+        Ok(copy_to_pwstr(self.title))
     }
 
     fn GetIcon(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
@@ -42,21 +78,21 @@ impl IExplorerCommand_Impl for OpenDevcontainerCommand_Impl {
     }
 
     fn GetCanonicalName(&self) -> Result<GUID> {
-        Ok(CLSID_OPEN_DEVCONTAINER)
+        Ok(self.clsid)
     }
 
     fn GetState(&self, items: Option<&IShellItemArray>, _slow: BOOL) -> Result<u32> {
-        match clicked_folder(items) {
-            Some(path) if devcontainer::has_config(&path) => Ok(ECS_ENABLED.0 as u32),
-            _ => Ok(ECS_HIDDEN.0 as u32),
+        let enabled = clicked_folder(items).is_some_and(|path| (self.state)(&path));
+        if enabled {
+            Ok(ECS_ENABLED.0 as u32)
+        } else {
+            Ok(ECS_HIDDEN.0 as u32)
         }
     }
 
     fn Invoke(&self, items: Option<&IShellItemArray>, _ctx: Option<&IBindCtx>) -> Result<()> {
         if let Some(path) = clicked_folder(items) {
-            if let Err(message) = devcontainer::open_in_devcontainer(&path) {
-                show_error(&message);
-            }
+            (self.invoke)(&path);
         }
         Ok(())
     }
@@ -70,61 +106,28 @@ impl IExplorerCommand_Impl for OpenDevcontainerCommand_Impl {
     }
 }
 
-/// The terminal command: visible only when a config is present AND the
-/// `devcontainer` CLI is on PATH; opens a shell in the container.
-#[implement(IExplorerCommand)]
-pub struct OpenDevcontainerTerminalCommand;
+/// Visibility predicate for the terminal command: config present AND CLI on
+/// PATH. Cheapest-first — `has_config` (per-folder stats) short-circuits the
+/// cached PATH probe so an ordinary folder never touches PATH.
+fn terminal_visible(path: &Path) -> bool {
+    devcontainer::terminal_state(
+        devcontainer::has_config(path),
+        devcontainer::devcontainer_cli_available,
+    )
+}
 
-impl IExplorerCommand_Impl for OpenDevcontainerTerminalCommand_Impl {
-    fn GetTitle(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
-        Ok(copy_to_pwstr(MENU_TITLE_TERMINAL))
+/// Invoke action for the GUI command: launch VS Code, showing a modal error
+/// dialog if it fails (parity with the PS1's `throw`).
+fn invoke_open(path: &Path) {
+    if let Err(message) = devcontainer::open_in_devcontainer(path) {
+        show_error(&message);
     }
+}
 
-    fn GetIcon(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
-        Err(E_NOTIMPL.into())
-    }
-
-    fn GetToolTip(&self, _items: Option<&IShellItemArray>) -> Result<PWSTR> {
-        Err(E_NOTIMPL.into())
-    }
-
-    fn GetCanonicalName(&self) -> Result<GUID> {
-        Ok(CLSID_OPEN_DEVCONTAINER_TERMINAL)
-    }
-
-    fn GetState(&self, items: Option<&IShellItemArray>, _slow: BOOL) -> Result<u32> {
-        // Cheapest-first: has_config (per-folder stats) before the CLI probe.
-        // Rust && laziness means an ordinary folder never touches PATH.
-        let enabled = match clicked_folder(items) {
-            Some(path) => devcontainer::terminal_state(
-                devcontainer::has_config(&path),
-                devcontainer::devcontainer_cli_available,
-            ),
-            None => false,
-        };
-        if enabled {
-            Ok(ECS_ENABLED.0 as u32)
-        } else {
-            Ok(ECS_HIDDEN.0 as u32)
-        }
-    }
-
-    fn Invoke(&self, items: Option<&IShellItemArray>, _ctx: Option<&IBindCtx>) -> Result<()> {
-        // No error dialog for the terminal command: the spawned terminal's
-        // error-tail keeps the window open to show failures.
-        if let Some(path) = clicked_folder(items) {
-            let _ = devcontainer::open_in_devcontainer_terminal(&path);
-        }
-        Ok(())
-    }
-
-    fn GetFlags(&self) -> Result<u32> {
-        Ok(ECF_DEFAULT.0 as u32)
-    }
-
-    fn EnumSubCommands(&self) -> Result<IEnumExplorerCommand> {
-        Err(E_NOTIMPL.into())
-    }
+/// Invoke action for the terminal command: no error dialog — the spawned
+/// terminal's error-tail keeps the window open to show failures.
+fn invoke_terminal(path: &Path) {
+    let _ = devcontainer::open_in_devcontainer_terminal(path);
 }
 
 /// Extract the first selected item's filesystem path. For a background click

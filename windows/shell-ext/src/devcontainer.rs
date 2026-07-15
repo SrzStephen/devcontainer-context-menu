@@ -169,6 +169,18 @@ pub fn build_terminal_shell_command(folder: &Path) -> String {
     format!("{up} && {exec_} || {tail}")
 }
 
+/// Escape every `;` as `\;` for a command passed to `wt.exe`. Windows Terminal
+/// re-scans its command-line for `;` as a tab/pane separator, even inside a
+/// single quoted argument (documented defect microsoft/terminal#13264 — the docs
+/// require `\;`). The error tail of `build_terminal_shell_command` contains bare
+/// `;`, so without this wt truncates the command on `devcontainer up` failure —
+/// exactly when the "Press Enter to close" UX matters. Only applied to the
+/// wt.exe branch; `cmd.exe` does not special-case `;`.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn escape_wt_semicolons(cmd: &str) -> String {
+    cmd.replace(';', "\\;")
+}
+
 /// Pure gate for the terminal command's visibility: enabled only when a config
 /// is present AND the CLI is available. `cli_available` is a lazy closure so the
 /// PATH probe is skipped (short-circuited) for non-devcontainer folders.
@@ -202,8 +214,11 @@ pub fn open_in_devcontainer_terminal(folder: &Path) -> Result<(), String> {
 
     let shell_cmd = build_terminal_shell_command(folder);
     if which_on_path("wt").is_some() {
+        // wt.exe re-scans for `;` as a tab separator, so escape them; cmd.exe
+        // (below) receives the command verbatim.
+        let wt_cmd = escape_wt_semicolons(&shell_cmd);
         Command::new("wt.exe")
-            .args(["sh", "-c", &shell_cmd])
+            .args(["sh", "-c", &wt_cmd])
             .spawn()
             .map(|_| ())
             .map_err(|e| format!("Failed to launch Windows Terminal: {e}"))
@@ -528,6 +543,24 @@ mod tests {
         assert!(cmd.contains("command -v bash"));
         assert!(cmd.contains("exec bash -l"));
         assert!(cmd.contains("exec sh -l"));
+    }
+
+    #[test]
+    fn wt_command_has_no_bare_semicolons() {
+        let dir = tempdir();
+        let raw = build_terminal_shell_command(dir.path());
+        // Sanity: the raw command really does contain semicolons to escape.
+        assert!(raw.contains(';'));
+        let escaped = escape_wt_semicolons(&raw);
+        let chars: Vec<char> = escaped.chars().collect();
+        for (i, c) in chars.iter().enumerate() {
+            if *c == ';' {
+                assert!(
+                    i > 0 && chars[i - 1] == '\\',
+                    "bare (unescaped) semicolon at index {i} in: {escaped}"
+                );
+            }
+        }
     }
 
     #[test]
