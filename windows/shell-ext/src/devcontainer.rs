@@ -231,6 +231,21 @@ pub fn open_in_devcontainer_terminal(folder: &Path) -> Result<(), String> {
     }
 }
 
+/// Pure launch plan for the GUI command: resolve the `code` launcher and build
+/// its argv. `which`/`exists` are injected so the plan is testable without a
+/// real PATH/FS. Cross-platform — the thin spawn wrapper below is Windows-only.
+pub fn code_launch_plan(
+    folder: &Path,
+    which: impl Fn(&str) -> Option<String>,
+    exists: impl Fn(&str) -> bool,
+) -> Result<(String, Vec<String>), String> {
+    let code = resolve_code_command(which, exists).ok_or_else(|| {
+        "VS Code not found. Install VS Code and ensure 'code' is in PATH.".to_string()
+    })?;
+    let uri = build_folder_uri(folder);
+    Ok((code, vec!["--folder-uri".to_string(), uri]))
+}
+
 /// Launch `code --folder-uri <uri>` for the given folder. Windows-only spawn.
 /// Returns `Err` with a human-readable message if VS Code can't be found or
 /// the process can't start; callers surface that via a message box.
@@ -238,14 +253,10 @@ pub fn open_in_devcontainer_terminal(folder: &Path) -> Result<(), String> {
 pub fn open_in_devcontainer(folder: &Path) -> Result<(), String> {
     use std::process::Command;
 
-    let code = resolve_code_command(|name| which_on_path(name), |p| Path::new(p).exists())
-        .ok_or_else(|| {
-            "VS Code not found. Install VS Code and ensure 'code' is in PATH.".to_string()
-        })?;
-
-    let uri = build_folder_uri(folder);
-    Command::new(code)
-        .args(["--folder-uri", &uri])
+    let (program, args) =
+        code_launch_plan(folder, |name| which_on_path(name), |p| Path::new(p).exists())?;
+    Command::new(program)
+        .args(&args)
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("Failed to launch VS Code: {e}"))
@@ -584,6 +595,23 @@ mod tests {
     #[test]
     fn terminal_state_false_when_cli_missing() {
         assert!(!terminal_state(true, || false));
+    }
+
+    #[test]
+    fn code_launch_plan_builds_folder_uri_args() {
+        let dir = tempdir();
+        let (program, args) =
+            code_launch_plan(dir.path(), |_| Some("C:\\vs\\code.cmd".into()), |_| false).unwrap();
+        assert_eq!(program, "C:\\vs\\code.cmd");
+        assert_eq!(args[0], "--folder-uri");
+        assert!(args[1].starts_with("vscode-remote://dev-container+"));
+    }
+
+    #[test]
+    fn code_launch_plan_errs_when_code_missing() {
+        let dir = tempdir();
+        let err = code_launch_plan(dir.path(), |_| None, |_| false).unwrap_err();
+        assert!(err.contains("VS Code not found"));
     }
 
     /// Minimal throwaway temp dir helper (avoids a dev-dependency).
