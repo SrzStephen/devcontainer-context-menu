@@ -89,7 +89,24 @@ mod dll {
         use super::*;
         use core::ffi::c_void;
         use core::ptr::null_mut;
+        use std::sync::Mutex;
         use windows::core::Interface;
+
+        /// Serializes tests that touch the process-global `LOCKS` counter.
+        ///
+        /// `LOCKS` is a process-global `AtomicUsize` and `cargo test` runs tests
+        /// on parallel threads, so any future test calling `LockServer` MUST
+        /// take this lock, or it may race with `can_unload_tracks_lock_server`.
+        static LOCKS_GUARD: Mutex<()> = Mutex::new(());
+
+        /// Restores LOCKS on drop so a failed assertion cannot leave the count
+        /// elevated for the rest of this test binary.
+        struct LockReset(usize);
+        impl Drop for LockReset {
+            fn drop(&mut self) {
+                LOCKS.store(self.0, Ordering::SeqCst);
+            }
+        }
 
         /// Obtain the class factory for a CLSID via the raw export.
         fn factory_for(clsid: &GUID) -> IClassFactory {
@@ -130,7 +147,9 @@ mod dll {
 
         #[test]
         fn can_unload_tracks_lock_server() {
-            // NOTE: LOCKS is process-global; this is the only test that touches it.
+            let _guard = LOCKS_GUARD.lock().unwrap();
+            let _reset = LockReset(LOCKS.load(Ordering::SeqCst));
+
             assert_eq!(DllCanUnloadNow(), S_OK);
             let factory = factory_for(&CLSID_OPEN_DEVCONTAINER);
             unsafe { factory.LockServer(BOOL(1)).unwrap() };
