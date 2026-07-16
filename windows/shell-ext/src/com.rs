@@ -173,3 +173,72 @@ fn show_error(message: &str) {
         );
     }
 }
+
+#[cfg(all(test, windows))]
+mod win_tests {
+    use super::*;
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::PathBuf;
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+
+    /// Minimal unique temp dir; removed on drop.
+    struct Tmp(PathBuf);
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    fn tmpdir() -> Tmp {
+        let mut p = std::env::temp_dir();
+        p.push(format!(
+            "odc-com-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        Tmp(p)
+    }
+
+    fn shell_array_for(path: &Path) -> IShellItemArray {
+        let wide: Vec<u16> = path
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        unsafe {
+            let item: IShellItem =
+                SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None).unwrap();
+            SHCreateShellItemArrayFromShellItem(&item).unwrap()
+        }
+    }
+
+    fn state_for(path: &Path) -> u32 {
+        let cmd: IExplorerCommand = DevcontainerCommand::open().into();
+        let array = shell_array_for(path);
+        unsafe { cmd.GetState(&array, BOOL(0)).unwrap() }
+    }
+
+    #[test]
+    fn getstate_hidden_for_plain_folder() {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
+        let dir = tmpdir();
+        assert_eq!(state_for(&dir.0), ECS_HIDDEN.0 as u32);
+    }
+
+    #[test]
+    fn getstate_enabled_for_devcontainer_folder() {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
+        let dir = tmpdir();
+        let dc = dir.0.join(".devcontainer");
+        std::fs::create_dir(&dc).unwrap();
+        std::fs::write(dc.join("devcontainer.json"), "{}").unwrap();
+        assert_eq!(state_for(&dir.0), ECS_ENABLED.0 as u32);
+    }
+}
