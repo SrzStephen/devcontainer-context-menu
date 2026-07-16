@@ -52,13 +52,23 @@ jobs:
       - name: clippy
         run: cargo clippy --manifest-path windows/shell-ext/Cargo.toml --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
-  windows-test:
+  rust-test-linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Unit tests (pure logic)
+      - name: Unit tests (pure logic + launch-plan seams)
         run: cargo test --manifest-path windows/shell-ext/Cargo.toml
+
+  rust-test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Integration tests (COM contract, DLL dispatch, spawn path)
+        run: cargo test --manifest-path windows/shell-ext/Cargo.toml --target x86_64-pc-windows-msvc
 
   windows-build:
     runs-on: windows-latest
