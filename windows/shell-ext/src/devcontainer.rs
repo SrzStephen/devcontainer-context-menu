@@ -690,3 +690,66 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, windows))]
+mod win_tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    /// Serializes tests that mutate the process-global PATH.
+    static PATH_GUARD: Mutex<()> = Mutex::new(());
+
+    fn tmpdir() -> PathBuf {
+        let mut p = std::env::temp_dir();
+        p.push(format!(
+            "odc-spawn-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn open_spawns_resolved_code_with_folder_uri() {
+        let _guard = PATH_GUARD.lock().unwrap();
+
+        // A fake `code.cmd` on PATH that records its argv to a sentinel file.
+        let bindir = tmpdir();
+        let sentinel = bindir.join("args.txt");
+        let batch = format!("@echo %* > \"{}\"\r\n", sentinel.display());
+        std::fs::write(bindir.join("code.cmd"), batch).unwrap();
+
+        let folder = tmpdir();
+
+        let saved = std::env::var_os("PATH").unwrap_or_default();
+        let new_path = format!("{};{}", bindir.display(), saved.to_string_lossy());
+        std::env::set_var("PATH", &new_path);
+
+        open_in_devcontainer(&folder).unwrap();
+
+        // Spawn is async; poll for the sentinel (up to ~5s).
+        let mut contents = String::new();
+        for _ in 0..50 {
+            if let Ok(s) = std::fs::read_to_string(&sentinel) {
+                if !s.trim().is_empty() {
+                    contents = s;
+                    break;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        std::env::set_var("PATH", saved);
+        let _ = std::fs::remove_dir_all(&bindir);
+        let _ = std::fs::remove_dir_all(&folder);
+
+        assert!(contents.contains("--folder-uri"), "argv was: {contents}");
+        assert!(
+            contents.contains("vscode-remote://dev-container+"),
+            "argv was: {contents}"
+        );
+    }
+}
