@@ -176,7 +176,6 @@ pub fn build_terminal_shell_command(folder: &Path) -> String {
 /// `;`, so without this wt truncates the command on `devcontainer up` failure —
 /// exactly when the "Press Enter to close" UX matters. Only applied to the
 /// wt.exe branch; `cmd.exe` does not special-case `;`.
-#[cfg_attr(not(windows), allow(dead_code))]
 fn escape_wt_semicolons(cmd: &str) -> String {
     cmd.replace(';', "\\;")
 }
@@ -199,6 +198,31 @@ pub fn devcontainer_cli_available() -> bool {
     *CACHE.get_or_init(|| resolve_devcontainer_command(|name| which_on_path(name)).is_some())
 }
 
+/// Pure launch plan for the terminal command: choose `wt.exe` vs `cmd.exe` and
+/// build its argv. The `wt.exe` branch escapes `;` (see `escape_wt_semicolons`);
+/// the `cmd.exe` branch passes the command verbatim. Cross-platform so it is
+/// unit-testable on Linux; the thin spawn wrapper below is Windows-only.
+pub fn terminal_launch_plan(wt_available: bool, folder: &Path) -> (String, Vec<String>) {
+    let shell_cmd = build_terminal_shell_command(folder);
+    if wt_available {
+        let wt_cmd = escape_wt_semicolons(&shell_cmd);
+        (
+            "wt.exe".to_string(),
+            vec!["sh".to_string(), "-c".to_string(), wt_cmd],
+        )
+    } else {
+        (
+            "cmd.exe".to_string(),
+            vec![
+                "/c".to_string(),
+                "sh".to_string(),
+                "-c".to_string(),
+                shell_cmd,
+            ],
+        )
+    }
+}
+
 /// Spawn the default shell inside the container via Windows Terminal. Launch
 /// `wt.exe` (no profile arg -> the configured default shell) running the shell
 /// command; fall back to `cmd.exe` when `wt.exe` is absent. CLI presence is
@@ -212,23 +236,14 @@ pub fn devcontainer_cli_available() -> bool {
 pub fn open_in_devcontainer_terminal(folder: &Path) -> Result<(), String> {
     use std::process::Command;
 
-    let shell_cmd = build_terminal_shell_command(folder);
-    if which_on_path("wt").is_some() {
-        // wt.exe re-scans for `;` as a tab separator, so escape them; cmd.exe
-        // (below) receives the command verbatim.
-        let wt_cmd = escape_wt_semicolons(&shell_cmd);
-        Command::new("wt.exe")
-            .args(["sh", "-c", &wt_cmd])
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Failed to launch Windows Terminal: {e}"))
-    } else {
-        Command::new("cmd.exe")
-            .args(["/c", "sh", "-c", &shell_cmd])
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Failed to launch cmd.exe: {e}"))
-    }
+    let (program, args) = terminal_launch_plan(which_on_path("wt").is_some(), folder);
+    // NOTE: the caller (`invoke_terminal`) discards this Err, so the message text
+    // is non-behavioral; parity with the two original messages is not required.
+    Command::new(&program)
+        .args(&args)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Failed to launch {program}: {e}"))
 }
 
 /// Pure launch plan for the GUI command: resolve the `code` launcher and build
@@ -253,8 +268,11 @@ pub fn code_launch_plan(
 pub fn open_in_devcontainer(folder: &Path) -> Result<(), String> {
     use std::process::Command;
 
-    let (program, args) =
-        code_launch_plan(folder, |name| which_on_path(name), |p| Path::new(p).exists())?;
+    let (program, args) = code_launch_plan(
+        folder,
+        |name| which_on_path(name),
+        |p| Path::new(p).exists(),
+    )?;
     Command::new(program)
         .args(&args)
         .spawn()
@@ -534,8 +552,7 @@ mod tests {
 
     #[test]
     fn resolve_devcontainer_prefers_path_hit() {
-        let resolved =
-            resolve_devcontainer_command(|_| Some("C:\\path\\devcontainer.cmd".into()));
+        let resolved = resolve_devcontainer_command(|_| Some("C:\\path\\devcontainer.cmd".into()));
         assert_eq!(resolved.as_deref(), Some("C:\\path\\devcontainer.cmd"));
     }
 
@@ -612,6 +629,34 @@ mod tests {
         let dir = tempdir();
         let err = code_launch_plan(dir.path(), |_| None, |_| false).unwrap_err();
         assert!(err.contains("VS Code not found"));
+    }
+
+    #[test]
+    fn terminal_launch_plan_wt_branch_escapes_semicolons() {
+        let dir = tempdir();
+        let (program, args) = terminal_launch_plan(true, dir.path());
+        assert_eq!(program, "wt.exe");
+        assert_eq!(args[0], "sh");
+        assert_eq!(args[1], "-c");
+        // wt.exe branch must not contain bare (unescaped) semicolons.
+        let chars: Vec<char> = args[2].chars().collect();
+        for (i, c) in chars.iter().enumerate() {
+            if *c == ';' {
+                assert!(i > 0 && chars[i - 1] == '\\', "bare semicolon at {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn terminal_launch_plan_cmd_branch_is_verbatim() {
+        let dir = tempdir();
+        let (program, args) = terminal_launch_plan(false, dir.path());
+        assert_eq!(program, "cmd.exe");
+        assert_eq!(args[0], "/c");
+        assert_eq!(args[1], "sh");
+        assert_eq!(args[2], "-c");
+        // cmd.exe branch receives the raw command, which contains bare semicolons.
+        assert!(args[3].contains(';'));
     }
 
     /// Minimal throwaway temp dir helper (avoids a dev-dependency).
