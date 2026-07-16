@@ -697,7 +697,22 @@ mod win_tests {
     use std::sync::Mutex;
 
     /// Serializes tests that mutate the process-global PATH.
+    ///
+    /// PATH is process-global and `cargo test` runs tests on parallel
+    /// threads, so any future Windows test in this crate that reads or
+    /// mutates PATH (e.g. `devcontainer_cli_available()` or a
+    /// `DevcontainerCommand::terminal()` state predicate) must also take
+    /// this lock, or it may observe another test's mutated PATH.
     static PATH_GUARD: Mutex<()> = Mutex::new(());
+
+    /// Restores the process-global PATH on drop, so a panicking assertion
+    /// cannot leave the mutated PATH behind for other tests in this binary.
+    struct PathRestore(std::ffi::OsString);
+    impl Drop for PathRestore {
+        fn drop(&mut self) {
+            std::env::set_var("PATH", &self.0);
+        }
+    }
 
     fn tmpdir() -> PathBuf {
         let mut p = std::env::temp_dir();
@@ -727,6 +742,7 @@ mod win_tests {
 
         let saved = std::env::var_os("PATH").unwrap_or_default();
         let new_path = format!("{};{}", bindir.display(), saved.to_string_lossy());
+        let _restore = PathRestore(saved);
         std::env::set_var("PATH", &new_path);
 
         open_in_devcontainer(&folder).unwrap();
@@ -742,7 +758,6 @@ mod win_tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        std::env::set_var("PATH", saved);
         let _ = std::fs::remove_dir_all(&bindir);
         let _ = std::fs::remove_dir_all(&folder);
 
