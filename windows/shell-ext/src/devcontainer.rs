@@ -1,5 +1,5 @@
 //! Pure, cross-platform devcontainer logic. Mirrors the Python core
-//! (`src/code_devcontainer/devcontainer.py`).
+//! (`src/devcontainer_context_menu/devcontainer.py`).
 
 use std::path::{Path, PathBuf};
 
@@ -714,7 +714,21 @@ mod win_tests {
         }
     }
 
-    fn tmpdir() -> PathBuf {
+    /// Minimal unique temp dir; removed on drop, so a panicking assertion
+    /// cannot leak it.
+    struct Tmp(PathBuf);
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    impl Tmp {
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    fn tmpdir() -> Tmp {
         let mut p = std::env::temp_dir();
         p.push(format!(
             "odc-spawn-{}-{}",
@@ -725,7 +739,7 @@ mod win_tests {
                 .as_nanos()
         ));
         std::fs::create_dir_all(&p).unwrap();
-        p
+        Tmp(p)
     }
 
     #[test]
@@ -734,22 +748,24 @@ mod win_tests {
 
         // A fake `code.cmd` on PATH that records its argv to a sentinel file.
         let bindir = tmpdir();
-        let sentinel = bindir.join("args.txt");
+        let sentinel = bindir.path().join("args.txt");
         let batch = format!("@echo %* > \"{}\"\r\n", sentinel.display());
-        std::fs::write(bindir.join("code.cmd"), batch).unwrap();
+        std::fs::write(bindir.path().join("code.cmd"), batch).unwrap();
 
         let folder = tmpdir();
 
         let saved = std::env::var_os("PATH").unwrap_or_default();
-        let new_path = format!("{};{}", bindir.display(), saved.to_string_lossy());
+        let new_path = format!("{};{}", bindir.path().display(), saved.to_string_lossy());
         let _restore = PathRestore(saved);
         std::env::set_var("PATH", &new_path);
 
-        open_in_devcontainer(&folder).unwrap();
+        open_in_devcontainer(folder.path()).unwrap();
 
-        // Spawn is async; poll for the sentinel (up to ~5s).
+        // Spawn is async; poll for the sentinel (up to ~20s). A cold cmd.exe
+        // plus Defender scanning a freshly written .cmd on a GitHub runner
+        // can exceed 5s.
         let mut contents = String::new();
-        for _ in 0..50 {
+        for _ in 0..200 {
             if let Ok(s) = std::fs::read_to_string(&sentinel) {
                 if !s.trim().is_empty() {
                     contents = s;
@@ -758,9 +774,11 @@ mod win_tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        let _ = std::fs::remove_dir_all(&bindir);
-        let _ = std::fs::remove_dir_all(&folder);
 
+        assert!(
+            !contents.is_empty(),
+            "fake code.cmd sentinel never appeared within 20s"
+        );
         assert!(contents.contains("--folder-uri"), "argv was: {contents}");
         assert!(
             contents.contains("vscode-remote://dev-container+"),

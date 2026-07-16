@@ -18,7 +18,10 @@ mod dll {
         DevcontainerCommand, CLSID_OPEN_DEVCONTAINER, CLSID_OPEN_DEVCONTAINER_TERMINAL,
     };
 
-    /// Outstanding object count; `DllCanUnloadNow` consults it.
+    /// `LockServer` lock count; `DllCanUnloadNow` consults it. This does NOT
+    /// track outstanding objects — a live `IExplorerCommand` does not keep
+    /// the DLL loaded, only an explicit `LockServer(TRUE)`/`LockServer(FALSE)`
+    /// pair does.
     static LOCKS: AtomicUsize = AtomicUsize::new(0);
 
     #[implement(IClassFactory)]
