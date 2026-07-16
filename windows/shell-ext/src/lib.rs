@@ -83,4 +83,60 @@ mod dll {
 
     // Bring the interface type into scope for `CreateInstance`.
     use windows::Win32::UI::Shell::IExplorerCommand;
+
+    #[cfg(all(test, windows))]
+    mod tests {
+        use super::*;
+        use core::ffi::c_void;
+        use core::ptr::null_mut;
+        use windows::core::Interface;
+
+        /// Obtain the class factory for a CLSID via the raw export.
+        fn factory_for(clsid: &GUID) -> IClassFactory {
+            let mut obj: *mut c_void = null_mut();
+            let hr = DllGetClassObject(clsid, &IClassFactory::IID, &mut obj);
+            assert!(hr.is_ok(), "DllGetClassObject failed: {hr:?}");
+            unsafe { IClassFactory::from_raw(obj) }
+        }
+
+        /// The command title produced by a CLSID's factory.
+        fn title_for(clsid: &GUID) -> String {
+            let factory = factory_for(clsid);
+            let cmd: IExplorerCommand = unsafe { factory.CreateInstance(None).unwrap() };
+            let pw = unsafe { cmd.GetTitle(None).unwrap() };
+            unsafe { pw.to_string().unwrap() }
+        }
+
+        #[test]
+        fn dispatch_open_clsid_yields_open_title() {
+            assert_eq!(title_for(&CLSID_OPEN_DEVCONTAINER), "Open in Devcontainer");
+        }
+
+        #[test]
+        fn dispatch_terminal_clsid_yields_terminal_title() {
+            assert_eq!(
+                title_for(&CLSID_OPEN_DEVCONTAINER_TERMINAL),
+                "Open in Devcontainer Terminal"
+            );
+        }
+
+        #[test]
+        fn unknown_clsid_is_class_not_available() {
+            let other = GUID::from_u128(0x00000000_0000_0000_0000_000000000001);
+            let mut obj: *mut c_void = null_mut();
+            let hr = DllGetClassObject(&other, &IClassFactory::IID, &mut obj);
+            assert_eq!(hr, CLASS_E_CLASSNOTAVAILABLE);
+        }
+
+        #[test]
+        fn can_unload_tracks_lock_server() {
+            // NOTE: LOCKS is process-global; this is the only test that touches it.
+            assert_eq!(DllCanUnloadNow(), S_OK);
+            let factory = factory_for(&CLSID_OPEN_DEVCONTAINER);
+            unsafe { factory.LockServer(BOOL(1)).unwrap() };
+            assert_eq!(DllCanUnloadNow(), S_FALSE);
+            unsafe { factory.LockServer(BOOL(0)).unwrap() };
+            assert_eq!(DllCanUnloadNow(), S_OK);
+        }
+    }
 }
